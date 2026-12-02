@@ -64,7 +64,7 @@ export CRF_COMMIT="$(git -C "$REPO" rev-parse HEAD)"            # recorded in no
 export CRF_DIRTY="$(git -C "$REPO" status --porcelain -- . ':!results' ':!figures' | wc -l | tr -d ' ')"
 echo "== $(date) notebook start"
 NB_EXIT=0
-(cd "$OUT" && "$PY" -m jupyter nbconvert --to notebook --execute --inplace --allow-errors \
+(cd "$OUT" && "$PY" -m nbconvert --to notebook --execute --inplace --allow-errors \
   --ExecutePreprocessor.timeout=-1 --ExecutePreprocessor.kernel_name=crf "$OUT/202555404_IsaacMutuma.ipynb") || NB_EXIT=$?
 echo "== $(date) notebook done (exit $NB_EXIT)"
 
