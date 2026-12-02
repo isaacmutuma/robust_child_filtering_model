@@ -168,6 +168,9 @@ def fit_head(Xtr, ytr, s, epochs, seed, device, Xval=None, gtr=None, atr=None):
     """
     import torch
     method = s.get("method", "plain")
+    if method not in ("plain", "balanced", "dro", "adv_inv") or s["loss"] not in ("l1", "mse") \
+            or s.get("adv_target", "max_ce") not in ("max_ce", "prior"):
+        raise ValueError(f"unknown method / loss / adv_target in {s}")
     torch.manual_seed(seed)
     g = torch.Generator().manual_seed(seed)
     model = _make_head(Xtr.shape[1], s["hidden"], s["dropout"]).to(device)
@@ -380,14 +383,19 @@ def group_fpr_mae(pred, y, groups):
     return {"fpr": fpr, "mae": float(np.abs(pred - y).mean())}
 
 
+def _excess(delta):
+    """Non-negative violation; NaN becomes +inf so missing strata never look feasible."""
+    return float("inf") if not np.isfinite(delta) else max(0.0, float(delta))
+
+
 def selection_stats_v2(pred, y, groups, ref):
     """v1 stats plus feasibility against A's inner-fold reference (see module docstring)."""
     st = selection_stats(pred, y, groups)
     cur = group_fpr_mae(pred, y, groups)
     S = C.SUCCESS
-    excess = [max(0.0, cur["fpr"][g] - min(S["adult_fpr_max"], ref["fpr"][g] + S["adult_fpr_vs_A"]))
+    excess = [_excess(cur["fpr"][g] - min(S["adult_fpr_max"], ref["fpr"][g] + S["adult_fpr_vs_A"]))
               for g in C.TESTED_GROUPS]
-    mae_excess = max(0.0, cur["mae"] - (ref["mae"] + S["mae_noninferiority_years"]))
+    mae_excess = _excess(cur["mae"] - (ref["mae"] + S["mae_noninferiority_years"]))
     n_viol = sum(e > 0 for e in excess) + (mae_excess > 0)
     return {**st, "fpr_by_group": cur["fpr"], "feasible": n_viol == 0, "n_violations": n_viol,
             "fpr_excess": float(sum(excess)), "mae_excess": float(mae_excess)}
@@ -398,7 +406,7 @@ def selection_stats_v3(pred, y, groups, ref):
     st = selection_stats_v2(pred, y, groups, ref)
     tpr = group_tpr(pred, y, groups)
     drop = C.TUNING["tpr_drop_max"]
-    excess = [max(0.0, (ref["tpr"][g] - drop) - tpr[g]) for g in C.TESTED_GROUPS]
+    excess = [_excess((ref["tpr"][g] - drop) - tpr[g]) for g in C.TESTED_GROUPS]
     n_tpr = sum(e > 0 for e in excess)
     return {**st, "tpr_by_group": tpr, "tpr_excess": float(sum(excess)),
             "n_violations": st["n_violations"] + n_tpr, "feasible": st["feasible"] and n_tpr == 0}
@@ -406,11 +414,15 @@ def selection_stats_v3(pred, y, groups, ref):
 
 def _rank_key(st, rule):
     """Sort key (smaller is better) for one (setting, epoch) candidate."""
+    if not np.isfinite(st["mae"]):   # diverged predictions: NaN would pass max(0, ...) checks
+        return (float("inf"),)
+    if rule == "mae":
+        return (st["mae"],)
+    if not np.isfinite(st.get("worst_group_tpr", float("nan"))):
+        return (float("inf"),)
     if rule == "worst_group_v3":
         return (not st["feasible"], st["n_violations"], st["fpr_excess"], st["tpr_excess"],
                 st["mae_excess"], -st["worst_group_tpr"], st["mae"])
-    if rule == "mae":
-        return (st["mae"],)
     if rule == "worst_group_v2":
         # allowed first; if nothing is allowed, fewest and smallest violations win
         return (not st["feasible"], st["n_violations"], st["fpr_excess"], st["mae_excess"],

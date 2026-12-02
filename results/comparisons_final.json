@@ -1,0 +1,316 @@
+{
+  "created_utc": "2026-11-26T09:01:51+00:00",
+  "git": {
+    "commit": "9d3611972b12d982070da5e4a3d0831b699700d3",
+    "dirty": true,
+    "source": "git"
+  },
+  "config": {
+    "ENV": "local",
+    "REPO_DIR": "/Users/isaacmutuma/robust_child_filtering_model",
+    "DRIVE_ROOT": "/Users/isaacmutuma/robust_child_filtering_model/data/drive",
+    "AUDIT_DRIVE": "/Users/isaacmutuma/robust_child_filtering_model/data/drive/audit",
+    "DATA_DIR": "/Users/isaacmutuma/robust_child_filtering_model/data/local",
+    "HF_CACHE_DIR": "/Users/isaacmutuma/robust_child_filtering_model/data/hf",
+    "RAW_DIR": "/Users/isaacmutuma/robust_child_filtering_model/data/drive/audit/raw",
+    "AUDIT_PER_IMAGE_DIR": "/Users/isaacmutuma/robust_child_filtering_model/data/drive/audit/per_image",
+    "EMB_DIR": "/Users/isaacmutuma/robust_child_filtering_model/data/drive/embeddings",
+    "FOLDS_DIR": "/Users/isaacmutuma/robust_child_filtering_model/data/drive/folds",
+    "PER_IMAGE_DIR": "/Users/isaacmutuma/robust_child_filtering_model/data/drive/per_image",
+    "RESULTS_DIR": "/Users/isaacmutuma/robust_child_filtering_model/results",
+    "FIGURES_DIR": "/Users/isaacmutuma/robust_child_filtering_model/figures",
+    "SOURCES": {
+      "utkface": {
+        "hf_repo": "py97/UTKFace-Cropped",
+        "revision": "e80f21fb21fa3631380c3cb634b79be3ac2f4cba",
+        "file": "UTKFace.tar.gz",
+        "sha256": "2c0655397b498e81b82d685ee74bee8c2e4364a5897caf3afec6ea48929024a7",
+        "n_files": 23708,
+        "n_records": 23705
+      },
+      "fairface_train": {
+        "hf_repo": "mutuma00/FairFace",
+        "revision": "e8e670de53803408a4eaebf503d0a35749907f54",
+        "repo_type": "dataset",
+        "files": {
+          "0.25/train-00000-of-00002-d405faba4f4b9b85.parquet": "acebfc4a735050d0ee618b3c690ad91e1b11bcc25151f398f06990bc15e99d06",
+          "0.25/train-00001-of-00002-dd3cb68164727418.parquet": "e8ec1fb27f0745c166b218708bf4923811cd41d85cb998f09f8f624b0eb40326"
+        },
+        "licence": "CC BY 4.0"
+      }
+    },
+    "CLIP_ARCH": "ViT-L-14",
+    "CLIP_WEIGHTS": {
+      "hf_repo": "timm/vit_large_patch14_clip_224.openai",
+      "revision": "18d0535469bb561bf468d76c1d73aa35156c922b",
+      "file": "open_clip_model.safetensors",
+      "sha256": "9ce2e8a8ebfff3793d7d375ad6d3c35cb9aebf3de7ace0fc7308accab7cd207e"
+    },
+    "EMB_TAG": "clip_vitl14",
+    "UTKFACE_RACES": {
+      "0": "White",
+      "1": "Black",
+      "2": "Asian",
+      "3": "Indian",
+      "4": "Others"
+    },
+    "TESTED_GROUPS": [
+      "White",
+      "Black",
+      "Asian",
+      "Indian"
+    ],
+    "PRIMARY_CONTRAST": [
+      "White",
+      "Black"
+    ],
+    "FAIRFACE_AGE_BINS": [
+      "0-2",
+      "3-9",
+      "10-19",
+      "20-29",
+      "30-39",
+      "40-49",
+      "50-59",
+      "60-69",
+      "more than 70"
+    ],
+    "FAIRFACE_GENDERS": [
+      "Male",
+      "Female"
+    ],
+    "FAIRFACE_RACES": [
+      "East Asian",
+      "Indian",
+      "Black",
+      "White",
+      "Middle Eastern",
+      "Latino_Hispanic",
+      "Southeast Asian"
+    ],
+    "SEED": 0,
+    "N_FOLDS": 5,
+    "N_BOOTSTRAP": 2000,
+    "ALPHA": 0.05,
+    "CHILD_AGE_THRESHOLD": 18,
+    "MINOR_MAX_AGE": 17,
+    "ADULT_FPR_RANGE": [
+      20,
+      59
+    ],
+    "MINOR_STRATA": [
+      [
+        0,
+        9
+      ],
+      [
+        10,
+        17
+      ]
+    ],
+    "STRATUM_WEIGHTS": {
+      "0-9": 0.7234,
+      "10-17": 0.2766
+    },
+    "FOLD_AGE_BANDS": [
+      [
+        0,
+        9
+      ],
+      [
+        10,
+        17
+      ],
+      [
+        18,
+        19
+      ],
+      [
+        20,
+        39
+      ],
+      [
+        40,
+        59
+      ],
+      [
+        60,
+        200
+      ]
+    ],
+    "SUCCESS": {
+      "small_gap_max": 0.03,
+      "adult_fpr_max": 0.05,
+      "adult_fpr_vs_A": 0.02,
+      "mae_noninferiority_years": 0.5
+    },
+    "TUNING": {
+      "tpr_drop_max": 0.02
+    },
+    "HOLM_FAMILY": [
+      "E_inv",
+      "F1_1",
+      "F1_4",
+      "F2"
+    ],
+    "CONTEXT_MODELS": [
+      "B",
+      "C",
+      "C2"
+    ],
+    "HOLM_FAMILY_V1": [
+      "B",
+      "C",
+      "C2",
+      "D",
+      "E_inv",
+      "E_eq",
+      "data_fairface",
+      "data_mixup",
+      "F"
+    ],
+    "AUDIT_CHILD_PROMPTS": [
+      "a photo of a child",
+      "a photo of a kid",
+      "a photo of a baby",
+      "a photo of a teenager"
+    ],
+    "AUDIT_ADULT_PROMPTS": [
+      "a photo of an adult",
+      "a photo of a man",
+      "a photo of a woman"
+    ]
+  },
+  "family": [
+    "E_inv",
+    "F1_1",
+    "F1_4",
+    "F2"
+  ],
+  "complete": true,
+  "A_committed_gap": {
+    "est": 0.10974770882788099,
+    "ci": [
+      0.07696072760411853,
+      0.14220786151593637
+    ]
+  },
+  "models": {
+    "E_inv": {
+      "commit": "1017a048bb1e2e44852aad541b6b4b7de8ad4b9d",
+      "dirty": false,
+      "baseline": "committed A (results/models/A.json)",
+      "gap": {
+        "est": 0.10594942776042526,
+        "ci": [
+          0.07123869804189843,
+          0.1373206429492007
+        ]
+      },
+      "gap_reduction": {
+        "est": 0.003798281067455722,
+        "ci": [
+          -0.0168524181472778,
+          0.023820412395160993
+        ],
+        "p_one_sided": 0.3618190904547726
+      },
+      "mae_increase": {
+        "est": 0.08149713448148255,
+        "ci": [
+          0.05134917912112391,
+          0.11510788953702836
+        ]
+      },
+      "p_one_sided": 0.3618190904547726,
+      "p_holm": 1.0
+    },
+    "F1_1": {
+      "commit": "c1313001db41497f9851e245606b0d19da0b2813",
+      "dirty": true,
+      "baseline": "A rebuilt in the same run (gap 0.105)",
+      "gap": {
+        "est": 0.10745137754397494,
+        "ci": [
+          0.07505123456175632,
+          0.1383272817157326
+        ]
+      },
+      "gap_reduction": {
+        "est": -0.002932838095238144,
+        "ci": [
+          -0.01793203058031638,
+          0.01188268258966206
+        ],
+        "p_one_sided": 0.664167916041979
+      },
+      "mae_increase": {
+        "est": -0.08107480356328889,
+        "ci": [
+          -0.10534347928865014,
+          -0.05847799776363873
+        ]
+      },
+      "p_one_sided": 0.664167916041979,
+      "p_holm": 1.0
+    },
+    "F1_4": {
+      "commit": "c1313001db41497f9851e245606b0d19da0b2813",
+      "dirty": true,
+      "baseline": "A rebuilt in the same run (gap 0.105)",
+      "gap": {
+        "est": 0.11519617754397493,
+        "ci": [
+          0.08292255098083931,
+          0.1468384671669263
+        ]
+      },
+      "gap_reduction": {
+        "est": -0.01067763809523814,
+        "ci": [
+          -0.025896131984002514,
+          0.004776169787445821
+        ],
+        "p_one_sided": 0.9015492253873063
+      },
+      "mae_increase": {
+        "est": -0.10096634564515572,
+        "ci": [
+          -0.12532973581739873,
+          -0.07783931945530186
+        ]
+      },
+      "p_one_sided": 0.9015492253873063,
+      "p_holm": 1.0
+    },
+    "F2": {
+      "commit": "c1313001db41497f9851e245606b0d19da0b2813",
+      "dirty": true,
+      "baseline": "A rebuilt in the same run (gap 0.105)",
+      "gap": {
+        "est": 0.10307436747219023,
+        "ci": [
+          0.0710738596854618,
+          0.13313418357112697
+        ]
+      },
+      "gap_reduction": {
+        "est": 0.00144417197654656,
+        "ci": [
+          -0.012520514889803358,
+          0.017275348704661957
+        ],
+        "p_one_sided": 0.45377311344327836
+      },
+      "mae_increase": {
+        "est": -0.029249219719728714,
+        "ci": [
+          -0.05917130855955346,
+          0.00029863135797970924
+        ]
+      },
+      "p_one_sided": 0.45377311344327836,
+      "p_holm": 1.0
+    }
+  }
+}

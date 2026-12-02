@@ -22,7 +22,7 @@ def git_state(repo_dir):
         # dirty = uncommitted CODE changes; outputs written by runs (results/, figures/)
         # don't count, otherwise every run would flag itself as dirty.
         status = run("status", "--porcelain", "--", ".", ":!results", ":!figures")
-        return {"commit": commit, "dirty": bool(status), "source": "git"}
+        return {"commit": commit, "dirty": None if status is None else bool(status), "source": "git"}
     stamp = Path(repo_dir) / "GIT_COMMIT"   # legacy: zip uploads without .git (Phase 0 only)
     if stamp.exists():
         return {"commit": stamp.read_text().strip(), "dirty": None, "source": "GIT_COMMIT file"}
@@ -42,5 +42,7 @@ def write_result(path, payload, config_dict, repo_dir):
         "config": config_dict,
         **payload,
     }
-    path.write_text(json.dumps(out, indent=2, default=str) + "\n")
+    tmp = path.with_name(path.name + ".tmp")   # write then rename: a crash never leaves half a JSON
+    tmp.write_text(json.dumps(out, indent=2, default=str) + "\n")
+    tmp.replace(path)
     return path

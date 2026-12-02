@@ -20,6 +20,7 @@ __pycache__/
 .DS_Store
 # Agent working files
 CLAUDE.md
+aggy.md
 
 # never commit images (ICCWD / UTKFace); charts are .png under figures/ only
 *.jpg

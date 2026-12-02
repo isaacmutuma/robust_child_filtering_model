@@ -63,6 +63,7 @@ def _load(cache, rows, device):
 
 def predict_f(model, cache, rows, y_mu, y_sd, device, bs=256):
     model.eval()
+    assert len(set(rows)) == len(rows), "duplicate rows"
     out = np.empty(len(rows))
     pos = {r: i for i, r in enumerate(rows)}
     with torch.no_grad():
@@ -74,6 +75,23 @@ def predict_f(model, cache, rows, y_mu, y_sd, device, bs=256):
     return out
 
 
+def encode_f(model, cache, rows, device, bs=256):
+    """Hidden-layer representation z = head[:2](standardised(tokens)) aligned to `rows`."""
+    model.eval()
+    assert len(set(rows)) == len(rows), "duplicate rows"
+    pos = {r: i for i, r in enumerate(rows)}
+    out = None
+    with torch.no_grad():
+        for b in _batches(np.asarray(rows), bs):
+            srt, t = _load(cache, b, device)
+            z = model.z(t).float().cpu().numpy()
+            if out is None:
+                out = np.empty((len(rows), z.shape[1]), dtype=np.float32)
+            for r, zi in zip(srt, z):
+                out[pos[r]] = zi
+    return out
+
+
 def fit_f(cache, rows_tr, ytr, gtr, A_fn, mu, sd, visual, start, lora_blocks, cfg, epochs, seed, device,
           rows_val=None, adversary=False, log=print):
     """Train F on rows_tr of the token cache. A_fn: A's predict_fn for the same training rows
@@ -81,14 +99,18 @@ def fit_f(cache, rows_tr, ytr, gtr, A_fn, mu, sd, visual, start, lora_blocks, cf
     Returns (predict_fn(rows) -> ages, per-epoch validation predictions or None, info)."""
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(seed)
-    model = FModel(visual, start, lora_blocks, mu, sd, A_fn.model.cpu(), cfg).to(device)
+    model = FModel(visual, start, lora_blocks, mu, sd, A_fn.model, cfg).to(device)   # FModel deep-copies the head
     params = model.lora_params + list(model.head.parameters())
     opt = torch.optim.AdamW(params, lr=cfg["lr"], weight_decay=cfg["weight_decay"])
     y_mu, y_sd = A_fn.y_mu, A_fn.y_sd
     ystd = {r: (a - y_mu) / y_sd for r, a in zip(rows_tr, ytr)}
+    yraw = {r: float(a) for r, a in zip(rows_tr, ytr)}
+    is_bt = {r: (str(g) == "Black" and 10 <= float(a) <= 17) for r, a, g in zip(rows_tr, ytr, gtr)}
     loss_fn = nn.L1Loss()
-    info = {"n_lora_params": int(sum(p.numel() for p in model.lora_params)), "epoch_seconds": []}
+    info = {"n_lora_params": int(sum(p.numel() for p in model.lora_params)), "epoch_seconds": [],
+            "train_mae_by_epoch": [], "train_black_teen_tpr_by_epoch": []}
     if adversary:
+        assert cfg["adv_target"] == "max_ce", "F2 implements only the max_ce target"
         classes = sorted(set(np.asarray(gtr).tolist()))
         gid = {r: c for r, c in zip(rows_tr, np.searchsorted(classes, np.asarray(gtr)))}
         with torch.random.fork_rng(devices=[]):
@@ -99,7 +121,7 @@ def fit_f(cache, rows_tr, ytr, gtr, A_fn, mu, sd, visual, start, lora_blocks, cf
         opt_adv = torch.optim.AdamW(adv.parameters(), lr=cfg["adv_lr"], weight_decay=cfg["adv_weight_decay"])
         ce_fn = nn.CrossEntropyLoss()
         info["adv_bal_acc_by_epoch"] = []
-    use_amp = device == "cuda"
+    use_amp = torch.device(device).type == "cuda"
     # fp16 autocast needs loss scaling: without it the LoRA gradients of earlier blocks
     # (~5e-5) fall under fp16's smallest normal number and lose their direction
     # (measured 26 Nov 2026: cosine with fp32 gradients 0.1 in block 20, 1.0 in block 23).
@@ -109,7 +131,8 @@ def fit_f(cache, rows_tr, ytr, gtr, A_fn, mu, sd, visual, start, lora_blocks, cf
     for ep in range(epochs):
         t0 = time.time()
         model.train()
-        conf = np.zeros((5, 5), int) if adversary else None
+        conf = np.zeros((len(classes),) * 2, int) if adversary else None
+        err_sum, n_seen, bt_hit, bt_n = 0.0, 0, 0, 0
         for b in _batches(rows_tr, cfg["batch_size"], gen):
             srt, t = _load(cache, b, device)
             y = torch.tensor([ystd[r] for r in srt], dtype=torch.float32, device=device)
@@ -127,12 +150,24 @@ def fit_f(cache, rows_tr, ytr, gtr, A_fn, mu, sd, visual, start, lora_blocks, cf
                     loss = loss_fn(out, y) - cfg["adv_lambda"] * ce_fn(logits, rid)
                     np.add.at(conf, (rid.cpu().numpy(), logits.argmax(1).cpu().numpy()), 1)
                 else:
-                    loss = loss_fn(model(t).float(), y)
+                    out = model(t).float()
+                    loss = loss_fn(out, y)
+            with torch.no_grad():
+                pred_yr = out.detach().float().cpu().numpy() * y_sd + y_mu
+                true_yr = np.array([yraw[r] for r in srt], dtype=float)
+                err_sum += float(np.abs(pred_yr - true_yr).sum())
+                n_seen += len(srt)
+                bt_mask = np.array([is_bt[r] for r in srt], dtype=bool)
+                if bt_mask.any():
+                    bt_hit += int((pred_yr[bt_mask] < 18).sum())
+                    bt_n += int(bt_mask.sum())
             opt.zero_grad()
             scaler.scale(loss).backward()
             scaler.step(opt)
             scaler.update()
         info["epoch_seconds"].append(round(time.time() - t0, 1))
+        info["train_mae_by_epoch"].append(round(err_sum / max(n_seen, 1), 4))
+        info["train_black_teen_tpr_by_epoch"].append(None if bt_n == 0 else round(bt_hit / bt_n, 4))
         if adversary:
             info["adv_bal_acc_by_epoch"].append(float(np.mean(np.diag(conf) / np.maximum(conf.sum(1), 1))))
         if rows_val is not None:
@@ -141,5 +176,6 @@ def fit_f(cache, rows_tr, ytr, gtr, A_fn, mu, sd, visual, start, lora_blocks, cf
 
     def predict_fn(rows):
         return predict_f(model, cache, rows, y_mu, y_sd, device)
+    predict_fn.encode = lambda rows: encode_f(model, cache, rows, device)
     predict_fn.model = model
     return predict_fn, (np.stack(val_preds) if val_preds is not None else None), info

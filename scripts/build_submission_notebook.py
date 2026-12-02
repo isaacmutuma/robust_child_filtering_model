@@ -204,6 +204,9 @@ def fit_head(Xtr, ytr, s, epochs, seed, device, Xval=None, gtr=None, atr=None):
     lambda = 0 gives exactly model A (the adversary uses its own random-number stream).
     """
     method = s.get("method", "plain")
+    if method not in ("plain", "adv_inv") or s["loss"] != "l1" \
+            or s.get("adv_target", "max_ce") not in ("max_ce", "prior"):
+        raise ValueError(f"unknown method / loss / adv_target in {s}")
     torch.manual_seed(seed)
     g = torch.Generator().manual_seed(seed)
     model = make_head(Xtr.shape[1], s["hidden"], s["dropout"]).to(device)
@@ -323,6 +326,11 @@ def group_fpr_mae(pred, y, groups):
     return {"fpr": fpr, "mae": float(np.abs(pred - y).mean())}
 
 
+def _excess(delta):
+    """Non-negative violation; NaN becomes +inf so missing strata never look feasible."""
+    return float("inf") if not np.isfinite(delta) else max(0.0, float(delta))
+
+
 def selection_stats_v3(pred, y, groups, ref):
     """A setting is allowed only if, on the validation fold, every group's adult FPR is at
     most min(5%, A's + 2 points), MAE is at most A's + 0.5 years and no group's minor TPR
@@ -330,12 +338,12 @@ def selection_stats_v3(pred, y, groups, ref):
     st = selection_stats(pred, y, groups)
     cur = group_fpr_mae(pred, y, groups)
     S = C.SUCCESS
-    excess = [max(0.0, cur["fpr"][g] - min(S["adult_fpr_max"], ref["fpr"][g] + S["adult_fpr_vs_A"]))
+    excess = [_excess(cur["fpr"][g] - min(S["adult_fpr_max"], ref["fpr"][g] + S["adult_fpr_vs_A"]))
               for g in C.TESTED_GROUPS]
-    mae_excess = max(0.0, cur["mae"] - (ref["mae"] + S["mae_noninferiority_years"]))
+    mae_excess = _excess(cur["mae"] - (ref["mae"] + S["mae_noninferiority_years"]))
     n_viol = sum(e > 0 for e in excess) + (mae_excess > 0)
     tpr = group_tpr(pred, y, groups)
-    tpr_excess = [max(0.0, (ref["tpr"][g] - C.TUNING["tpr_drop_max"]) - tpr[g]) for g in C.TESTED_GROUPS]
+    tpr_excess = [_excess((ref["tpr"][g] - C.TUNING["tpr_drop_max"]) - tpr[g]) for g in C.TESTED_GROUPS]
     n_tpr = sum(e > 0 for e in tpr_excess)
     return {**st, "fpr_by_group": cur["fpr"], "tpr_by_group": tpr,
             "feasible": n_viol == 0 and n_tpr == 0, "n_violations": n_viol + n_tpr,
@@ -344,8 +352,12 @@ def selection_stats_v3(pred, y, groups, ref):
 
 
 def rank_key(st, rule):
+    if not np.isfinite(st["mae"]):
+        return (float("inf"),)
     if rule == "mae":
         return (st["mae"],)
+    if not np.isfinite(st.get("worst_group_tpr", float("nan"))):
+        return (float("inf"),)
     return (not st["feasible"], st["n_violations"], st["fpr_excess"], st["tpr_excess"],
             st["mae_excess"], -st["worst_group_tpr"], st["mae"])
 
@@ -459,11 +471,11 @@ def build():
 | **7. Fine-tuning (F1-1, F1-4, F2)** | LoRA inside CLIP |
 | **8. Re-check** | Main comparison with 3 seeds |
 | **9. Follow-up questions** | Three questions that came from my results (9.3: where in CLIP the bias appears) |
-| **10. Visual cases and demo** | A few clearly harmless ICCWD photos run through the models |
+| **10. Visual cases and demo** | Fixed random draw of UTKFace children's faces with true ages and out-of-fold verdicts |
 | **11. Limits and conclusion** | |
 | **12. Experiment log** | Settings, epochs, updates, seeds and run time of every run |
 
-**Ethics.** No images of children are generated. UTKFace photos are only read by the model and never shown. Real photos appear only in Step 10: a few clearly harmless ICCWD scenes, shown as they are; no captions or links.
+**Ethics.** No images of children are generated. UTKFace photos are never committed to git; the repo notebook stays output-stripped and `figures/` contains charts only. Real faces appear only in Step 10 of the executed submission notebook (fixed random draw with seed 0, shown as provided by UTKFace, no file names or ids shown; UTKFace non-commercial research use, copyright remains with owners).
 """))
 
     A(md("""
@@ -477,7 +489,7 @@ def build():
 
 **Success criteria (fixed before any model was trained).** A model *closes* the gap if (1) its gap is significantly smaller than A's (one-sided paired bootstrap, Holm-corrected p < 0.05), (2) the gap is at most 3 points and clearly below A's, (3) adult false alarms stay at most 5% in every group and at most 2 points above A's, and (4) age error rises by at most 0.5 years (upper CI bound). It *narrows* the gap if (1), (3) and (4) hold.
 """))
-    A(md("## 0. Setup\n\nRuns on Colab (Runtime → Change runtime type → T4) or in Jupyter on the course GPU server (set `GPU_ID` below to your assigned GPU). Section 10 needs the ICCWD photos: from Google Drive on Colab, or from a temporary copy on the server (`ICCWD_DIR`). Approximate time on a T4: data and CLIP features 25 min, A 5 min, E 90 min, follow-up 1 60 min, follow-up 2 25 min; fine-tuning (F1-1, F1-4, F2) about 2 hours on the server's RTX A5000, or it loads the saved F predictions when `RUN[\"F\"]` is False. Set a part to `False` to skip it."))
+    A(md("## 0. Setup\n\nRuns on Colab (Runtime → Change runtime type → T4) or in Jupyter on the course GPU server (set `GPU_ID` below to your assigned GPU). Approximate time on a T4: data and CLIP features 25 min, A 5 min, E 90 min, follow-up 1 60 min, follow-up 2 25 min; fine-tuning (F1-1, F1-4, F2) about 2 hours on the server's RTX A5000, or it loads the saved F predictions when `RUN[\"F\"]` is False. Set a part to `False` to skip it."))
     A(code("""
 import datetime
 print("This code is written at " + str(datetime.datetime.now()))
@@ -489,7 +501,7 @@ import os
 if GPU_ID is not None:
     os.environ["CUDA_VISIBLE_DEVICES"] = str(GPU_ID)   # must be set before torch starts
 RUN = {"A": True, "E": True, "followup1": True, "followup2": True, "F": False, "recheck": False,
-       "followup3": False}
+       "followup3": False, "demo": True}
 import os, json, math, hashlib, tarfile, re, time, urllib.request
 from pathlib import Path, PurePosixPath
 import numpy as np, pandas as pd, torch
@@ -503,7 +515,7 @@ print("device:", DEVICE, torch.cuda.get_device_name(0) if DEVICE == "cuda" else 
 """))
     A(code(CONSTANTS))
 
-    A(md("## 1. Data: UTKFace\n\n23,705 face photos. Age, gender and race come from the file name `age_gender_race_date.jpg`. Three files have malformed names and are skipped. The photos are never displayed."))
+    A(md("## 1. Data: UTKFace\n\n23,705 face photos. Age, gender and race come from the file name `age_gender_race_date.jpg`. Three files have malformed names and are skipped. Faces are only shown in Step 10's fixed random draw (never committed to git)."))
     A(code(r'''
 def sha256(path, bs=1 << 20):
     h = hashlib.sha256()
@@ -518,7 +530,8 @@ assert sha256(tar_path) == UTKFACE["sha256"], "UTKFace archive does not match th
 img_dir = WORK / "UTKFace"
 if not img_dir.exists():
     with tarfile.open(tar_path) as t:
-        safe = [m for m in t.getmembers() if m.isfile() and ".." not in PurePosixPath(m.name).parts]
+        safe = [m for m in t.getmembers() if m.isfile() and ".." not in PurePosixPath(m.name).parts
+                and not PurePosixPath(m.name).is_absolute()]
         t.extractall(WORK, members=safe)
     cand = [p for p in WORK.iterdir() if p.is_dir() and p.name.lower().startswith("utkface") and p != img_dir]
     if cand: cand[0].rename(img_dir)
@@ -527,8 +540,9 @@ NAME = re.compile(r"^(\d+)_([01])_([0-4])_(\d+)")
 rows = []
 for p in sorted(img_dir.iterdir()):
     m = NAME.match(p.name)
-    if m and p.suffix.lower() in (".jpg", ".jpeg", ".png"):
+    if m and p.is_file() and p.suffix.lower() in (".jpg", ".jpeg", ".png"):
         rows.append({"id": p.name.split(".")[0], "age": float(m[1]),
+                     "gender": "male" if int(m[2]) == 0 else "female",
                      "group": C.UTKFACE_RACES[int(m[3])], "path": str(p)})
 df = pd.DataFrame(rows).sort_values("id").reset_index(drop=True)
 assert len(df) == UTKFACE["n_records"], len(df)
@@ -611,9 +625,10 @@ def evaluate(name, pred):
     print(f"{{name}}: W-B gap {{g['est']:.3f}} [{{g['ci'][0]:.3f}}, {{g['ci'][1]:.3f}}], MAE {{rep['mae_overall']['est']:.2f}}")
     return d, rep
 
-RESULTS, RECORDS = {{}}, {{}}
+RESULTS, RECORDS, PAIRED, CONTROLS, OOF_PREDS = {{}}, {{}}, {{}}, {{}}, {{}}
 if RUN["A"]:
     predA, RECORDS["A"] = oof_predictions(X, ages, folds, GRID_A, FIXED_A, DEVICE, groups=groups, select="mae")
+    OOF_PREDS["A"] = predA
     dA, RESULTS["A"] = evaluate("A", predA)
     refA = [{{"chosen": r["chosen"], "epochs": r["epochs"], "inner_val_mae": r["inner_val_mae"]}} for r in RECORDS["A"]]
     print("committed result:", round(committed("models/A.json")["report"]["tpr_gap_W_minus_B"]["est"], 3))
@@ -630,13 +645,110 @@ if RUN["E"]:
     probe_E = {}
     predE, RECORDS["E_inv"] = oof_predictions(X, ages, folds, GRID_E, FIXED_E, DEVICE, groups=groups,
                                               select="worst_group_v3", ref_A=refA, probe_out=probe_E)
+    OOF_PREDS["E_inv"] = predE
     dE, RESULTS["E_inv"] = evaluate("E", predE)
-    PAIRED = {"E_inv": paired_vs_A(dA, dE, plan)}
+    PAIRED["E_inv"] = paired_vs_A(dA, dE, plan)
     LEAK_E = summarise(probe_E, groups)
     for n, r in LEAK_E["bal_acc"].items():
         print(f"race probe on {n:9s}: {r['est']:.3f} [{r['ci'][0]:.3f}, {r['ci'][1]:.3f}]  (chance 0.20)")
 '''))
     A(md("**After running** (committed run, `results/models/E_inv.json`) — **I observed:** the gap is 10.6 points (95% CI 7.1 to 13.7); the reduction against A is 0.4 points (95% CI −1.7 to 2.4, p = 0.36), at almost no cost (MAE +0.08 years). During training the adversary's race accuracy fell to chance (0.20–0.28 in four of five folds), yet a new linear probe reads race from E's hidden layer as well as from A's (balanced accuracy 0.816 vs 0.819; chance 0.20). The tuning rule picked the target 'make the adversary wrong' in every fold. **Interpretation:** the adversary was fooled, but race was not removed, as I predicted. **Not yet certain:** whether removing race would close the gap; this became follow-up 1."))
+    A(md("""
+### 6.2b Fair-comparison controls: same selection rule on A (`A_v3`) and post-hoc threshold calibration
+Because Model A selects its checkpoint by validation MAE while E and F select by worst-group minor TPR under adult-FPR and MAE guards (`worst_group_v3`), a raw A vs. E/F comparison mixes *training method* with *checkpoint-selection rule*. To separate the two cleanly (outside the pre-registered four-model Holm family):
+1. **`A_v3` (selection-rule control):** re-run plain Model A (`GRID_A`, `FIXED_A`, no adversary, no fine-tuning) with the exact same `worst_group_v3` selection rule used by E and F.
+2. **Post-hoc threshold calibration controls on Model A (strictly out-of-fold):** for each test fold *k*, choose cutoffs only on the four training folds (`folds != k`) and evaluate on `folds == k`:
+   - **`A_thresh_global`:** largest global age cutoff *t* ≥ 18.0 that keeps every tested group's adult (20–59) FPR within min(5%, A + 2 pts) on the training folds.
+   - **`A_thresh_black`:** smallest Black-only age cutoff *t*<sub>B</sub> ≥ 18.0 that matches White teenagers' (10–17) detection rate on the training folds (all other groups stay at 18.0), quantifying the exact adult (20–59 and 18–19) false-alarm cost of equalising teen detection by threshold alone.
+"""))
+    A(code('''
+def oof_threshold_controls(pred, ages, groups, folds):
+    """Leak-free out-of-fold post-hoc threshold controls on Model A's predicted ages.
+    Thresholds are fit on folds != k and applied on folds == k via an equivalent shift
+    pred - (t - 18.0) so downstream `< 18.0` classification matches `pred < t` exactly."""
+    pred = np.asarray(pred, dtype=float)
+    ages = np.asarray(ages, dtype=float)
+    groups, folds = np.asarray(groups), np.asarray(folds)
+    K = int(folds.max()) + 1
+    lo, hi = C.ADULT_FPR_RANGE
+    grid_t = np.round(np.arange(C.CHILD_AGE_THRESHOLD, 26.05, 0.1), 2)
+    pred_glob, pred_blk = pred.copy(), pred.copy()
+    ts_glob, ts_blk = [], []
+
+    def _rate(mask, t):
+        return float((pred[mask] < t).mean()) if mask.any() else 0.0
+
+    for k in range(K):
+        tr, te = folds != k, folds == k
+        ad_masks = {g: tr & (groups == g) & (ages >= lo) & (ages <= hi) for g in C.TESTED_GROUPS}
+        base_fpr = {g: _rate(ad_masks[g], C.CHILD_AGE_THRESHOLD) for g in C.TESTED_GROUPS}
+        t_g = float(C.CHILD_AGE_THRESHOLD)
+        for t in grid_t:
+            if all(_rate(ad_masks[g], t) <= min(C.SUCCESS["adult_fpr_max"], base_fpr[g] + C.SUCCESS["adult_fpr_vs_A"])
+                   for g in C.TESTED_GROUPS):
+                t_g = float(t)
+        pred_glob[te] = pred[te] - (t_g - C.CHILD_AGE_THRESHOLD)
+        ts_glob.append(t_g)
+
+        wt = pred[tr & (groups == "White") & (ages >= 10) & (ages <= 17)]
+        bt = np.sort(pred[tr & (groups == "Black") & (ages >= 10) & (ages <= 17)])
+        tpr_w = float((wt < C.CHILD_AGE_THRESHOLD).mean()) if len(wt) else 0.0
+        k_idx = int(np.ceil(tpr_w * len(bt)))
+        t_b = float(C.CHILD_AGE_THRESHOLD)
+        if len(bt) and k_idx > 0:
+            t_b = max(float(C.CHILD_AGE_THRESHOLD), float(bt[min(k_idx - 1, len(bt) - 1)] + 1e-6))
+        pred_blk[te & (groups == "Black")] = pred[te & (groups == "Black")] - (t_b - C.CHILD_AGE_THRESHOLD)
+        ts_blk.append(round(t_b, 2))
+    return {"global_safe": (pred_glob, ts_glob), "black_matched": (pred_blk, ts_blk)}
+
+if RUN["A"]:
+    predA_v3, RECORDS["A_v3"] = oof_predictions(X, ages, folds, GRID_A, FIXED_A, DEVICE, groups=groups,
+                                                select="worst_group_v3", ref_A=refA)
+    OOF_PREDS["A_v3"] = predA_v3
+    dA_v3, rep_Av3 = evaluate("A_v3 (same rule v3)", predA_v3)
+    CONTROLS["A_v3"] = {"report": rep_Av3, "paired_vs_A": paired_vs_A(dA, dA_v3, plan),
+                        "note": "same GRID_A/FIXED_A as A, selected by worst_group_v3"}
+
+    th_ctrl = oof_threshold_controls(predA, ages, groups, folds)
+    for key, label, desc in [
+        ("global_safe", "A_thresh_global", "OOF global cutoff (adult FPR <= min(5%, A+2pts))"),
+        ("black_matched", "A_thresh_black", "OOF Black-only cutoff matching White teen TPR"),
+    ]:
+        p_c, ts_c = th_ctrl[key]
+        d_c, rep_c = evaluate(label, p_c)
+        b18 = (groups == "Black") & (ages >= 18) & (ages <= 19)
+        CONTROLS[label] = {"report": rep_c, "paired_vs_A": paired_vs_A(dA, d_c, plan),
+                           "cutoffs_by_fold": ts_c,
+                           "black_18_19_fpr": float((p_c[b18] < C.CHILD_AGE_THRESHOLD).mean()) if b18.any() else None,
+                           "note": desc}
+
+    ctrl_rows = []
+    b18_mask = (groups == "Black") & (ages >= 18) & (ages <= 19)
+    for label, rep_c, pair_c, p_c, note_c in [
+        ("A (MAE rule)", RESULTS["A"], None, predA, "baseline, cutoff 18.0"),
+        ("A_v3 (rule v3)", CONTROLS["A_v3"]["report"], CONTROLS["A_v3"]["paired_vs_A"], predA_v3, "same MLP as A, rule v3"),
+        ("A_thresh_global", CONTROLS["A_thresh_global"]["report"], CONTROLS["A_thresh_global"]["paired_vs_A"],
+         th_ctrl["global_safe"][0], f"cutoffs {th_ctrl['global_safe'][1]}"),
+        ("A_thresh_black", CONTROLS["A_thresh_black"]["report"], CONTROLS["A_thresh_black"]["paired_vs_A"],
+         th_ctrl["black_matched"][0], f"Black cutoffs {th_ctrl['black_matched'][1]}"),
+    ]:
+        g_c, bg_c = rep_c["tpr_gap_W_minus_B"], rep_c["by_group"]
+        r_row = {
+            "control": label,
+            "gap (pts)": f"{100*g_c['est']:.1f} ({100*g_c['ci'][0]:.1f} to {100*g_c['ci'][1]:.1f})",
+            "teen TPR B / W": f"{bg_c['Black']['tpr_teen']['est']:.3f} / {bg_c['White']['tpr_teen']['est']:.3f}",
+            "Black adult 20-59 FPR": f"{bg_c['Black']['fpr_adult']['est']:.3f}",
+            "Black 18-19 FPR": f"{float((p_c[b18_mask] < C.CHILD_AGE_THRESHOLD).mean()):.3f}",
+            "max adult FPR": f"{max(x['fpr_adult']['est'] for x in bg_c.values()):.3f}",
+            "gap reduction vs A": "-" if pair_c is None else (
+                f"{100*pair_c['gap_reduction_A_minus_M']['est']:+.1f} "
+                f"({100*pair_c['gap_reduction_A_minus_M']['ci'][0]:+.1f} to "
+                f"{100*pair_c['gap_reduction_A_minus_M']['ci'][1]:+.1f})"),
+            "setting / cutoffs": note_c,
+        }
+        ctrl_rows.append(r_row)
+    display(pd.DataFrame(ctrl_rows))
+'''))
     A(md("### 6.3 Results so far"))
     A(code('''
 def row(name, rep, paired=None):
@@ -653,24 +765,32 @@ display(pd.DataFrame([row(m, RESULTS[m], PAIRED.get(m) if m != "A" else None) fo
 '''))
     A(md("### 6.4 Figures"))
     A(code('''
-PRED = {"A": predA, "E": predE}
-fig, ax = plt.subplots(1, 3, figsize=(15, 4))
-for name, pr in PRED.items():                                   # detection rate of minors by age
-    for g, ls in [("White", "-"), ("Black", "--")]:
-        m = groups == g
-        tpr = [np.mean(pr[m & (ages == a)] < 18) for a in range(0, 18)]
-        ax[0].plot(range(18), tpr, ls, label=f"{name} {g}")
-ax[0].set(xlabel="true age", ylabel="share flagged as child", title="Minors flagged as children"); ax[0].legend(fontsize=8)
-for g in ["White", "Black"]:                                     # predicted vs true age (model A)
-    m = (groups == g) & (ages <= 30)
-    mean_pred = [predA[m & (ages == a)].mean() for a in range(0, 31)]
-    ax[1].plot(range(31), mean_pred, label=g)
-ax[1].plot([0, 30], [0, 30], "k:", lw=1); ax[1].axhline(18, c="grey", lw=1)
-ax[1].set(xlabel="true age", ylabel="mean predicted age (A)", title="Over-estimation near 18"); ax[1].legend()
-for r in RECORDS["E_inv"]:                                       # E: adversary accuracy during training
-    ax[2].plot(range(1, len(r["refit_info"]["adv_bal_acc_by_epoch"]) + 1), r["refit_info"]["adv_bal_acc_by_epoch"], label=f"fold {r['test_fold']}")
-ax[2].axhline(0.2, ls="--", c="grey", lw=1); ax[2].set(xlabel="epoch", ylabel="adversary balanced accuracy", ylim=(0, 1), title="E: adversary is fooled")
-ax[2].legend(fontsize=8); plt.tight_layout(); plt.show()
+PRED = {k: v for k, v in [("A", globals().get("predA")), ("E", globals().get("predE"))] if v is not None}
+if PRED:
+    fig, ax = plt.subplots(1, 3, figsize=(15, 4))
+    for name, pr in PRED.items():                               # detection rate of minors by age
+        for g, ls in [("White", "-"), ("Black", "--")]:
+            m = groups == g
+            tpr = [np.mean(pr[m & (ages == a)] < 18) for a in range(0, 18)]
+            ax[0].plot(range(18), tpr, ls, label=f"{name} {g}")
+    ax[0].set(xlabel="true age", ylabel="share flagged as child", title="Minors flagged as children"); ax[0].legend(fontsize=8)
+    if "A" in PRED:                                             # predicted vs true age (model A)
+        for g in ["White", "Black"]:
+            m = (groups == g) & (ages <= 30)
+            mean_pred = [PRED["A"][m & (ages == a)].mean() for a in range(0, 31)]
+            ax[1].plot(range(31), mean_pred, label=g)
+        ax[1].plot([0, 30], [0, 30], "k:", lw=1); ax[1].axhline(18, c="grey", lw=1)
+        ax[1].set(xlabel="true age", ylabel="mean predicted age (A)", title="Over-estimation near 18"); ax[1].legend()
+    else:
+        ax[1].axis("off")
+    if "E_inv" in RECORDS:                                      # E: adversary accuracy during training
+        for r in RECORDS["E_inv"]:
+            ax[2].plot(range(1, len(r["refit_info"]["adv_bal_acc_by_epoch"]) + 1), r["refit_info"]["adv_bal_acc_by_epoch"], label=f"fold {r['test_fold']}")
+        ax[2].axhline(0.2, ls="--", c="grey", lw=1); ax[2].set(xlabel="epoch", ylabel="adversary balanced accuracy", ylim=(0, 1), title="E: adversary is fooled")
+        ax[2].legend(fontsize=8)
+    else:
+        ax[2].axis("off")
+    plt.tight_layout(); plt.show()
 '''))
 
     A(md("""
@@ -696,16 +816,18 @@ tok_file = WORK / "tokens_b20.f16"
 if RUN["F"]:
     clip_model, preprocess = load_clip(DEVICE)
     visual = clip_model.visual.float()
-    if not tok_file.exists():
-        cache = np.memmap(tok_file, np.float16, "w+", shape=(len(df), 257, visual.transformer.width))
+    if not tok_file.exists():   # written to .tmp and renamed at the end, so an interrupted run never leaves a half cache
+        tmp_file = tok_file.with_name(tok_file.name + ".tmp")
+        cache = np.memmap(tmp_file, np.float16, "w+", shape=(len(df), 257, visual.transformer.width))
         with torch.no_grad():
             for b in range(0, len(df), 64):
                 x = torch.stack([preprocess(Image.open(q).convert("RGB")) for q in df.path[b:b + 64]]).to(DEVICE)
                 cache[b:b + 64] = tokens_before(visual, x, START).cpu().numpy().astype(np.float16)
-        cache.flush()
+        cache.flush(); del cache
+        tmp_file.replace(tok_file)
     cache = np.memmap(tok_file, np.float16, "r", shape=(len(df), 257, visual.transformer.width))
 
-def run_F(blocks, adversary, seed=C.SEED):
+def run_F(blocks, adversary, seed=C.SEED, save_fold0=None, probe_out=None):
     """Same protocol as E: epochs chosen on the validation fold (rule v3), refit on 4 folds."""
     pred, recs = np.full(len(ages), np.nan), []
     for k in range(C.N_FOLDS):
@@ -719,28 +841,64 @@ def run_F(blocks, adversary, seed=C.SEED):
         ref = group_fpr_mae(vpA[-1], ages[va], groups[va]); ref["tpr"] = group_tpr(vpA[-1], ages[va], groups[va])
         refit_fn, _, _ = fit_head(st_all(X[tr_all]), ages[tr_all], sA, rA["epochs"], seed + 1000 * k, DEVICE)
         r_in, r_va, r_all, r_te = (np.flatnonzero(m) for m in (tr_in, va, tr_all, te))
-        _, vp, _ = fit_f(cache, r_in, ages[r_in], groups[r_in], ref_fn, st_in.mu, st_in.sd, visual, START, blocks,
-                         FIXED_F, FIXED_F["max_epochs"], seed + 1000 * k, DEVICE, rows_val=r_va, adversary=adversary)
+        _, vp, info_t = fit_f(cache, r_in, ages[r_in], groups[r_in], ref_fn, st_in.mu, st_in.sd, visual, START, blocks,
+                              FIXED_F, FIXED_F["max_epochs"], seed + 1000 * k, DEVICE, rows_val=r_va, adversary=adversary)
         stats = [selection_stats_v3(p_, ages[r_va], groups[r_va], ref) for p_ in vp]
         best = min(range(len(stats)), key=lambda e: rank_key(stats[e], "v3"))
+        bt_va = (groups[r_va] == "Black") & (ages[r_va] >= 10) & (ages[r_va] <= 17)
+        val_mae_ep = [round(s["mae"], 4) for s in stats]
+        val_bt_ep = [round(float((p_[bt_va] < C.CHILD_AGE_THRESHOLD).mean()), 4) if bt_va.any() else None
+                     for p_ in vp]
         fn, _, info = fit_f(cache, r_all, ages[r_all], groups[r_all], refit_fn, st_all.mu, st_all.sd, visual, START,
                             blocks, FIXED_F, best + 1, seed + 1000 * k, DEVICE, adversary=adversary)
         pred[r_te] = fn(r_te)
-        recs.append({"test_fold": k, "chosen": {"lora_blocks": blocks}, "epochs": best + 1, "batch": FIXED_F["batch_size"],
-                     "inner_val_worst_group_tpr": stats[best]["worst_group_tpr"],
-                     "test_mae": float(np.abs(pred[r_te] - ages[r_te]).mean()), "seconds": sum(info["epoch_seconds"])})
-        print(f"fold {k}: {best + 1} epochs, test MAE {recs[-1]['test_mae']:.2f}")
+        rec = {"test_fold": k, "chosen": {"lora_blocks": blocks}, "epochs": best + 1, "batch": FIXED_F["batch_size"],
+               "inner_val_worst_group_tpr": stats[best]["worst_group_tpr"],
+               "inner_val_mae": stats[best]["mae"],
+               "train_mae_at_chosen": info_t["train_mae_by_epoch"][best],
+               "train_mae_by_epoch": [round(x, 4) for x in info_t["train_mae_by_epoch"]],
+               "val_mae_by_epoch": val_mae_ep,
+               "train_black_teen_tpr_by_epoch": [None if x is None else round(x, 4)
+                                                 for x in info_t["train_black_teen_tpr_by_epoch"]],
+               "val_black_teen_tpr_by_epoch": val_bt_ep,
+               "test_mae": float(np.abs(pred[r_te] - ages[r_te]).mean()), "seconds": sum(info["epoch_seconds"])}
+        if adversary and probe_out is not None:
+            Ztr_f, Zte_f = fn.encode(r_all), fn.encode(r_te)
+            p_f = fit_predict_probe(Ztr_f, groups[r_all], Zte_f, seed)
+            probe_out.setdefault("model", np.full(len(ages), None, dtype=object))[r_te] = p_f
+            Xtr_a, Xte_a = st_all(X[r_all]), st_all(X[r_te])
+            p_a = fit_predict_probe(refit_fn.encode(Xtr_a), groups[r_all], refit_fn.encode(Xte_a), seed)
+            p_raw = fit_predict_probe(Xtr_a, groups[r_all], Xte_a, seed)
+            probe_out.setdefault("A", np.full(len(ages), None, dtype=object))[r_te] = p_a
+            probe_out.setdefault("clip_raw", np.full(len(ages), None, dtype=object))[r_te] = p_raw
+            rec["leakage_probe"] = {"bal_acc_model": balanced_accuracy(p_f, groups[r_te]),
+                                    "bal_acc_A": balanced_accuracy(p_a, groups[r_te]),
+                                    "bal_acc_clip_raw": balanced_accuracy(p_raw, groups[r_te])}
+        if save_fold0 is not None and k == 0:
+            save_fold0["model"] = fn.model.cpu()
+        recs.append(rec)
+        print(f"fold {k}: {best + 1} epochs, test MAE {rec['test_mae']:.2f}")
     return pred, recs
 
+F_MODELS_FOLD0 = {}
 if RUN["F"]:
     for name, blocks in F_CONFIGS.items():
-        predF, RECORDS[name] = run_F(blocks, adversary=False)
+        slot = {}
+        predF, RECORDS[name] = run_F(blocks, adversary=False, save_fold0=slot)
+        OOF_PREDS[name] = predF
+        F_MODELS_FOLD0[name] = slot["model"]
         dF, RESULTS[name] = evaluate(name, predF)
         PAIRED[name] = paired_vs_A(dA, dF, plan)
     best_f1 = max(F_CONFIGS, key=lambda n: np.mean([r["inner_val_worst_group_tpr"] for r in RECORDS[n]]))
-    predF2, RECORDS["F2"] = run_F(F_CONFIGS[best_f1], adversary=True)
+    slot, probe_F2 = {}, {}
+    predF2, RECORDS["F2"] = run_F(F_CONFIGS[best_f1], adversary=True, save_fold0=slot, probe_out=probe_F2)
+    OOF_PREDS["F2"] = predF2
+    F_MODELS_FOLD0["F2"] = slot["model"]
     dF2, RESULTS["F2"] = evaluate("F2", predF2)
     PAIRED["F2"] = paired_vs_A(dA, dF2, plan)
+    LEAK_F2 = summarise(probe_F2, groups)
+    for n, r in LEAK_F2["bal_acc"].items():
+        print(f"F2 race probe on {n:9s}: {r['est']:.3f} [{r['ci'][0]:.3f}, {r['ci'][1]:.3f}]  (chance 0.20)")
 else:
     # Reuse the F run made with scripts/run_model_f.py (same code, same folds and seeds):
     # its per-image predictions are in F_OOF_DIR and its per-fold settings in results/models/<F>.json.
@@ -751,11 +909,33 @@ else:
             print(f"{name}: no saved predictions at {f}; set RUN['F'] = True to train it here"); continue
         o = pd.read_csv(f, dtype={"id": str}).set_index("id").loc[df.id.values]
         assert (o.fold.values == folds).all(), "saved predictions use different folds"
+        OOF_PREDS[name] = o.pred_age.values
         dF, RESULTS[name] = evaluate(name, o.pred_age.values)
         PAIRED[name] = paired_vs_A(dA, dF, plan)
         RECORDS[name] = [{**r, "chosen": {"lora_blocks": r["lora_blocks"]}, "batch": FIXED_F["batch_size"]}
                          for r in committed(f"models/{name}.json")["folds"]]
 display(pd.DataFrame([row(m, RESULTS[m], PAIRED.get(m)) for m in RESULTS]))
+
+# Formal Holm-adjusted comparison & success verdicts across C.HOLM_FAMILY (E_inv, F1_1, F1_4, F2)
+rep_A_holm = RESULTS["A"] if "A" in RESULTS else committed("models/A.json")["report"]
+reps_holm, paired_holm, sources_holm = {}, {}, {}
+for m in C.HOLM_FAMILY:
+    if m in RESULTS and m in PAIRED:
+        reps_holm[m], paired_holm[m], sources_holm[m] = RESULTS[m], PAIRED[m], "this run (single baseline A)"
+    else:
+        j = committed(f"models/{m}.json")
+        reps_holm[m], paired_holm[m], sources_holm[m] = j["report"], j["paired_vs_A"], "committed JSON"
+p_raw = {m: paired_holm[m]["gap_reduction_A_minus_M"]["p_one_sided"] for m in C.HOLM_FAMILY}
+p_adj = holm(p_raw)
+holm_rows = []
+for m in C.HOLM_FAMILY:
+    v = verdict(rep_A_holm, reps_holm[m], paired_holm[m], p_adj[m])
+    gr = paired_holm[m]["gap_reduction_A_minus_M"]
+    holm_rows.append({"model": m, "gap (pts)": round(100 * reps_holm[m]["tpr_gap_W_minus_B"]["est"], 1),
+                      "reduction vs A (pts)": f"{100 * gr['est']:+.1f} [{100 * gr['ci'][0]:+.1f}, {100 * gr['ci'][1]:+.1f}]",
+                      "p_one_sided": round(p_raw[m], 4), "p_holm": round(p_adj[m], 4),
+                      "verdict": v["outcome"], "source": sources_holm[m]})
+display(pd.DataFrame(holm_rows))
 '''))
     A(md("""**After running** (`results/models/F1_1.json`, `F1_4.json`, `F2.json`; class GPU server, RTX A5000, 26 Nov 2026) — **I observed:** fine-tuning inside CLIP did not change the gap. F1-1: gap 10.7 points (95% CI 7.5 to 13.8), change against A −0.3 points (CI −1.8 to +1.2), MAE −0.08 years. F1-4: 11.5 points (CI 8.3 to 14.7), change −1.1 (CI −2.6 to +0.5), MAE −0.10 years. F2 used F1-1's depth (higher mean validation worst-group rate) plus the adversary: 10.3 points (CI 7.1 to 13.3), change +0.1 (CI −1.3 to +1.7), MAE −0.03 years; its adversary was pushed to chance (0.21–0.22 balanced accuracy in four of five folds). In all three, Black minors were still over-estimated by 1.8 to 1.9 years more than White minors, and 47.6–49.2% of Black teenagers were flagged as children against 79.9–82.7% of White teenagers. Unadjusted p = 0.36 (E), 0.66 (F1-1), 0.90 (F1-4), 0.45 (F2); after Holm correction over these four, p = 1.0 for every model: none reduces the gap.
 **Interpretation:** letting CLIP's last blocks change improves age error a little but leaves the group difference where it was. My F2 prediction was wrong: even when CLIP itself can change, the adversary is fooled and the gap does not move. Why fine-tuning cannot reach the bias is follow-up 3 (Section 9.3).
@@ -766,10 +946,232 @@ display(pd.DataFrame([row(m, RESULTS[m], PAIRED.get(m)) for m in RESULTS]))
 FIG_RESULTS = {m: RESULTS[m] if m in RESULTS else committed(f"models/{m}.json")["report"]
                for m in ["A", "E_inv", "F1_1", "F1_4", "F2"]}
 ''' + TEEN_FIG))
+    A(md("""### 7.4 Does fine-tuning change where CLIP looks, and does it remove race? (CLS attention + linear leakage probe)
+1. **I wonder:** do F1-1, F1-4 and F2 change where CLIP's last block looks on a face, do they change it differently for Black and White teenagers, and when paired with the linear race leakage probe on `z` (E and F2), what do both diagnostics say together about why the fairness gap stays open?
+2. **I predict, because:** increasing LoRA adaptation from 1 block (F1-1) to 4 blocks (F1-4) will shift where CLIP's last block attends more than F1-1 (and F2 will shift at least as much as F1-1 because of the adversary), because more adapted capacity can move the representation further — but because wider adaptation also risks overfitting on the 126 Black teenagers (so early stopping halts it early) and the fairness gap did not close, the overall shift will remain modest and will not differ reliably between Black and White teenagers (Black − White CI near 0), while F2's linear race probe will stay close to A's (~0.82, matching E), showing that neither frozen adversarial training nor late-block LoRA removes the upstream representation bias.
+3. **To check, I change** nothing in training; I compare frozen CLIP with each fine-tuned model **and keep** the images fixed: the held-out teenagers (10-17) of test fold 0, all of them, Black and White, using each model's fold-0 refit (the model that never saw these faces), and pair the resulting attention shifts directly with the 5-fold linear race leakage probes on E and F2.
+
+**What is measured:** attention of CLIP's last block (block 24 of 24), query = the CLS token (the token that becomes the embedding), keys = the CLS token and the 16 × 16 image patches, averaged over the 16 heads, then over images. F1-4 also changes blocks 21-23, so its block-24 input differs too. **Shift** = share of attention that moved (half the summed absolute difference over all 257 tokens: 0 = identical, 1 = completely different), with a 95% bootstrap CI (2,000 resamples of images, seed 0) for the Black − White difference. Attention shows where the CLS token reads from, not why the model decides; I relate it to behaviour through each model's gap change in 7.1 and linear race probe in 6.2/7.1. One fold only for attention maps; all 5 folds for the race probe. No face images are shown here."""))
+    A(code('''
+ATTN = {}
+if RUN["F"] and F_MODELS_FOLD0:
+    names = [n for n in ("F1_1", "F1_4", "F2") if n in F_MODELS_FOLD0]
+    teen_rows = {g: np.flatnonzero((folds == 0) & (ages >= 10) & (ages <= 17) & (groups == g)) for g in ("Black", "White")}
+
+    def cls_attention_maps(vis, rows, bs=32):
+        out = []
+        for b in range(0, len(rows), bs):
+            tok = torch.from_numpy(np.asarray(cache[rows[b:b + bs]], dtype=np.float32)).to(DEVICE)
+            out.append(last_block_cls_attention(vis, tok, START).cpu().numpy())
+        return np.concatenate(out)          # (n, 257): index 0 = CLS, 1: = patches
+
+    before = {g: cls_attention_maps(visual, r) for g, r in teen_rows.items()}
+    after = {}
+    for n in names:
+        vis_n = F_MODELS_FOLD0[n].visual.to(DEVICE)
+        try:
+            after[n] = {g: cls_attention_maps(vis_n, r) for g, r in teen_rows.items()}
+        finally:
+            F_MODELS_FOLD0[n].visual.cpu()
+    rng_att, table = np.random.default_rng(C.SEED), []
+    for n in names:
+        shift = {g: 0.5 * np.abs(after[n][g] - before[g]).sum(1) for g in teen_rows}
+        boot = [rng_att.choice(shift["Black"], len(shift["Black"])).mean() - rng_att.choice(shift["White"], len(shift["White"])).mean()
+                for _ in range(C.N_BOOTSTRAP)]
+        diff = float(shift["Black"].mean() - shift["White"].mean())
+        ATTN[n] = {"shift_black": float(shift["Black"].mean()), "shift_white": float(shift["White"].mean()),
+                   "shift_B_minus_W": {"est": diff, "ci": [float(np.percentile(boot, 2.5)), float(np.percentile(boot, 97.5))]},
+                   "cls_to_cls_before": {g: float(before[g][:, 0].mean()) for g in teen_rows},
+                   "cls_to_cls_after": {g: float(after[n][g][:, 0].mean()) for g in teen_rows},
+                   "n_teens": {g: int(len(r)) for g, r in teen_rows.items()}}
+        table.append({"model": n, "shift Black teens": round(ATTN[n]["shift_black"], 4),
+                      "shift White teens": round(ATTN[n]["shift_white"], 4),
+                      "Black − White (95% CI)": f"{diff:+.4f} ({ATTN[n]['shift_B_minus_W']['ci'][0]:+.4f} to {ATTN[n]['shift_B_minus_W']['ci'][1]:+.4f})",
+                      "gap change vs A (7.1)": round(PAIRED[n]["gap_reduction_A_minus_M"]["est"], 3) if n in PAIRED else None})
+    print("teens in fold 0:", {g: len(r) for g, r in teen_rows.items()})
+    display(pd.DataFrame(table))
+
+    # Joint mechanism summary: connect linear race probe (E, F2) with CLS attention shift (F1-1, F1-4, F2)
+    def _fmt_probe(leak_dict):
+        if not leak_dict:
+            return "—"
+        m = leak_dict["bal_acc"]["model"]
+        a = leak_dict["bal_acc"]["A"]
+        return f"{m['est']:.3f} [{m['ci'][0]:.3f}, {m['ci'][1]:.3f}] (vs A {a['est']:.3f})"
+
+    bridge = [
+        {"model": "E_inv (frozen CLIP + adv)", "CLIP modified?": "No",
+         "linear race probe on z (chance 0.20)": _fmt_probe(globals().get("LEAK_E")),
+         "CLS attn shift B / W": "0.0000 / 0.0000 (frozen)",
+         "gap reduction vs A (pts)": round(100 * PAIRED["E_inv"]["gap_reduction_A_minus_M"]["est"], 1) if "E_inv" in PAIRED else None},
+        {"model": "F1_1 (LoRA 1 block)", "CLIP modified?": "Yes (block 24)",
+         "linear race probe on z (chance 0.20)": "— (no adversary)",
+         "CLS attn shift B / W": f"{ATTN['F1_1']['shift_black']:.4f} / {ATTN['F1_1']['shift_white']:.4f}" if "F1_1" in ATTN else "—",
+         "gap reduction vs A (pts)": round(100 * PAIRED["F1_1"]["gap_reduction_A_minus_M"]["est"], 1) if "F1_1" in PAIRED else None},
+        {"model": "F1_4 (LoRA 4 blocks)", "CLIP modified?": "Yes (blocks 21–24)",
+         "linear race probe on z (chance 0.20)": "— (no adversary)",
+         "CLS attn shift B / W": f"{ATTN['F1_4']['shift_black']:.4f} / {ATTN['F1_4']['shift_white']:.4f}" if "F1_4" in ATTN else "—",
+         "gap reduction vs A (pts)": round(100 * PAIRED["F1_4"]["gap_reduction_A_minus_M"]["est"], 1) if "F1_4" in PAIRED else None},
+        {"model": "F2 (LoRA + adv)", "CLIP modified?": "Yes (LoRA + adv)",
+         "linear race probe on z (chance 0.20)": _fmt_probe(globals().get("LEAK_F2")),
+         "CLS attn shift B / W": f"{ATTN['F2']['shift_black']:.4f} / {ATTN['F2']['shift_white']:.4f}" if "F2" in ATTN else "—",
+         "gap reduction vs A (pts)": round(100 * PAIRED["F2"]["gap_reduction_A_minus_M"]["est"], 1) if "F2" in PAIRED else None},
+    ]
+    print("Joint mechanism bridge — race leakage probe vs. CLS attention shift:")
+    display(pd.DataFrame(bridge))
+
+    # one colour scale for frozen panels and one for all shift panels, so rows and models compare directly
+    side = int(round((before["Black"].shape[1] - 1) ** 0.5))
+    pmap = lambda a: a[:, 1:].mean(0).reshape(side, side)
+    base_maps = {g: pmap(before[g]) for g in teen_rows}
+    bmax = max(float(m.max()) for m in base_maps.values()) or 1e-6
+    shifts = {(n, g): pmap(after[n][g]) - base_maps[g] for n in names for g in teen_rows}
+    vmax = max(float(np.abs(s).max()) for s in shifts.values()) or 1e-6
+    fig, axes = plt.subplots(2, 1 + len(names), figsize=(3.2 * (1 + len(names)), 6.4), squeeze=False)
+    for r_idx, g in enumerate(teen_rows):
+        im0 = axes[r_idx, 0].imshow(base_maps[g], cmap="viridis", vmin=0.0, vmax=bmax)
+        axes[r_idx, 0].set_title(f"{g} teens: frozen CLIP", fontsize=10)
+        plt.colorbar(im0, ax=axes[r_idx, 0], fraction=0.046, pad=0.04)
+        for c_idx, n in enumerate(names, start=1):
+            im = axes[r_idx, c_idx].imshow(shifts[(n, g)], cmap="coolwarm", vmin=-vmax, vmax=vmax)
+            axes[r_idx, c_idx].set_title(f"{g}: {n} − frozen", fontsize=10)
+        for ax in axes[r_idx]:
+            ax.axis("off")
+    fig.colorbar(im, ax=axes[:, 1:].ravel().tolist(), fraction=0.02, pad=0.02, label="change in attention per patch")
+    plt.suptitle("Last-block CLS-token attention to image patches, mean over 16 heads and fold-0 teenagers", fontsize=11)
+    plt.show()
+else:
+    print("Section 7.4 needs RUN['F'] = True (the fine-tuned fold-0 models are only kept when F is trained here).")
+'''))
+    A(md("""### 7.5 Overfitting and per-fold variability check (`F1_1`, `F1_4`, `F2`)
+UTKFace contains only 126 Black teenagers (~25 per fold). Tuning a higher-capacity adapter (`F1_4`, 4 LoRA blocks) on ~25 validation Black teenagers risks overfitting and erratic epoch selection across folds. Below I inspect (1) per-fold variability of the White − Black gap, Black teen TPR, test MAE, and chosen epochs across all 5 outer folds for every model, and (2) train vs. validation MAE and Black teen TPR across epochs 1–10 for `F1_1`, `F1_4`, and `F2`."""))
+    A(code('''
+def fold_variability(oof_preds, ages, groups, folds, records):
+    """Per-fold stability and train-vs-validation gap across the 5 outer test folds."""
+    ages = np.asarray(ages, dtype=float)
+    groups, folds = np.asarray(groups), np.asarray(folds)
+    K = int(folds.max()) + 1
+    summary = {}
+    for name, pred in oof_preds.items():
+        pred = np.asarray(pred, dtype=float)
+        by_fold = {r["test_fold"]: r for r in records.get(name, [])}
+        per_fold = []
+        for k in range(K):
+            te = folds == k
+            st = selection_stats(pred[te], ages[te], groups[te], per_group=True)
+            bt = te & (groups == "Black") & (ages >= 10) & (ages <= 17)
+            wt = te & (groups == "White") & (ages >= 10) & (ages <= 17)
+            r = by_fold.get(k, {})
+            per_fold.append({
+                "fold": k,
+                "epochs": r.get("epochs"),
+                "gap_W_minus_B": float(st["tpr_by_group"]["White"] - st["tpr_by_group"]["Black"]),
+                "black_teen_tpr": float((pred[bt] < C.CHILD_AGE_THRESHOLD).mean()) if bt.any() else float("nan"),
+                "white_teen_tpr": float((pred[wt] < C.CHILD_AGE_THRESHOLD).mean()) if wt.any() else float("nan"),
+                "n_black_teens": int(bt.sum()),
+                "test_mae": float(np.abs(pred[te] - ages[te]).mean()),
+                "inner_val_mae": r.get("inner_val_mae"),
+                "train_mae_at_chosen": r.get("train_mae_at_chosen"),
+            })
+        gaps = [x["gap_W_minus_B"] for x in per_fold]
+        btprs = [x["black_teen_tpr"] for x in per_fold]
+        maes = [x["test_mae"] for x in per_fold]
+        val_maes = [x["inner_val_mae"] for x in per_fold if x["inner_val_mae"] is not None]
+        tr_maes = [x["train_mae_at_chosen"] for x in per_fold if x["train_mae_at_chosen"] is not None]
+        summary[name] = {
+            "per_fold": per_fold,
+            "epochs_by_fold": [x["epochs"] for x in per_fold],
+            "gap_mean": float(np.mean(gaps)),
+            "gap_sd": float(np.std(gaps, ddof=1)) if len(gaps) > 1 else 0.0,
+            "black_teen_tpr_mean": float(np.mean(btprs)),
+            "black_teen_tpr_sd": float(np.std(btprs, ddof=1)) if len(btprs) > 1 else 0.0,
+            "test_mae_mean": float(np.mean(maes)),
+            "test_mae_sd": float(np.std(maes, ddof=1)) if len(maes) > 1 else 0.0,
+            "val_minus_train_mae": float(np.mean(val_maes) - np.mean(tr_maes)) if (val_maes and tr_maes) else None,
+        }
+    return summary
+
+FOLD_VAR = fold_variability(OOF_PREDS, ages, groups, folds, RECORDS)
+var_rows = []
+for name in [m for m in ("A", "A_v3", "E_inv", "F1_1", "F1_4", "F2") if m in FOLD_VAR]:
+    s = FOLD_VAR[name]
+    var_rows.append({
+        "model": name,
+        "epochs (folds 0–4)": s["epochs_by_fold"],
+        "W−B gap mean ± SD (pts)": f"{100*s['gap_mean']:.1f} ± {100*s['gap_sd']:.1f}",
+        "Black teen TPR mean ± SD": f"{s['black_teen_tpr_mean']:.3f} ± {s['black_teen_tpr_sd']:.3f}",
+        "Black teen TPR by fold": [round(x["black_teen_tpr"], 3) for x in s["per_fold"]],
+        "test MAE mean ± SD": f"{s['test_mae_mean']:.2f} ± {s['test_mae_sd']:.2f}",
+        "val − train MAE": None if s["val_minus_train_mae"] is None else round(s["val_minus_train_mae"], 3),
+    })
+if var_rows:
+    display(pd.DataFrame(var_rows))
+
+curve_models = [n for n in ("F1_1", "F1_4", "F2") if n in RECORDS and RECORDS[n] and "train_mae_by_epoch" in RECORDS[n][0]]
+if curve_models:
+    fig, axes = plt.subplots(2, len(curve_models), figsize=(4.8 * len(curve_models), 7.0), squeeze=False, sharex=True)
+    for col, n in enumerate(curve_models):
+        recs_n = RECORDS[n]
+        tr_mae = np.array([r["train_mae_by_epoch"] for r in recs_n], dtype=float)
+        va_mae = np.array([r["val_mae_by_epoch"] for r in recs_n], dtype=float)
+        tr_bt = np.array([r["train_black_teen_tpr_by_epoch"] for r in recs_n], dtype=float)
+        va_bt = np.array([r["val_black_teen_tpr_by_epoch"] for r in recs_n], dtype=float)
+        ep = np.arange(1, tr_mae.shape[1] + 1)
+        chosen_ep = [r["epochs"] for r in recs_n]
+
+        ax0 = axes[0, col]
+        ax0.plot(ep, tr_mae.mean(0), "-o", ms=4, label="train MAE (mean)")
+        ax0.fill_between(ep, tr_mae.min(0), tr_mae.max(0), alpha=0.15)
+        ax0.plot(ep, va_mae.mean(0), "--s", ms=4, label="inner-val MAE (mean)")
+        ax0.fill_between(ep, va_mae.min(0), va_mae.max(0), alpha=0.15)
+        ax0.set_title(f"{n} (chosen epochs: {chosen_ep})", fontsize=10)
+        ax0.set_ylabel("MAE (years)" if col == 0 else "")
+        ax0.grid(alpha=0.25)
+        if col == 0:
+            ax0.legend(fontsize=8)
+
+        ax1 = axes[1, col]
+        ax1.plot(ep, tr_bt.mean(0), "-o", ms=4, label="train Black teen TPR")
+        ax1.fill_between(ep, tr_bt.min(0), tr_bt.max(0), alpha=0.15)
+        ax1.plot(ep, va_bt.mean(0), "--s", ms=4, label="inner-val Black teen TPR")
+        ax1.fill_between(ep, va_bt.min(0), va_bt.max(0), alpha=0.15)
+        ax1.set_xlabel("epoch")
+        ax1.set_ylabel("Black teen (10–17) TPR" if col == 0 else "")
+        ax1.set_ylim(0.0, 1.0)
+        ax1.grid(alpha=0.25)
+        if col == 0:
+            ax1.legend(fontsize=8)
+    plt.suptitle("Model F train vs. inner-validation curves across epochs 1–10 (mean and min–max across 5 folds)", fontsize=11)
+    plt.tight_layout(); plt.show()
+else:
+    print("Per-epoch train/validation curves require RUN['F'] = True.")
+
+# Save this run's F results, controls, fold variability, and probes with provenance
+# (every number quoted from a fresh --run-f notebook run must come from this file).
+if RUN["F"]:
+    import os, datetime
+    nb_out = {"created_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+              "git_commit": os.environ.get("CRF_COMMIT"), "git_dirty_files": os.environ.get("CRF_DIRTY"),
+              "torch": torch.__version__, "device": str(DEVICE),
+              "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
+              "reports": {m: RESULTS[m] for m in RESULTS}, "paired_vs_A": PAIRED, "holm": holm_rows,
+              "controls": CONTROLS,
+              "leakage_probe_E": globals().get("LEAK_E"),
+              "leakage_probe_F2": globals().get("LEAK_F2"),
+              "fold_variability": FOLD_VAR,
+              "records": {m: RECORDS[m] for m in ("A", "A_v3", "E_inv", "F1_1", "F1_4", "F2") if m in RECORDS},
+              "attention": ATTN}
+    out_f = WORK / "notebook_F_results.json"
+    tmp_f = out_f.with_name(out_f.name + ".tmp")
+    tmp_f.write_text(json.dumps(nb_out, indent=2, default=str) + "\\n")
+    tmp_f.replace(out_f)
+    print("saved", out_f.resolve())
+'''))
     A(md("## 8. Re-check of the main comparison (3 seeds)\n\nThe key comparison (A against the best model) is repeated with seeds 1 and 2 (seed 0 is the main run): new random initialisation and batch order, same folds and rule. Set `BEST` to the best model after Section 7."))
     A(code('''
 BEST = "E_inv"          # largest point reduction in Section 7 (E_inv +0.4 points, F2 +0.1); none significant
 if RUN["recheck"]:
+    assert BEST in ("E_inv", "F1_1", "F1_4", "F2"), f"unknown BEST model: {BEST!r}"
     rows_rc = []
     for seed in (0, 1, 2):
         pA_s, recA_s = oof_predictions(X, ages, folds, GRID_A, FIXED_A, DEVICE, seed=seed, groups=groups, select="mae")
@@ -778,9 +1180,14 @@ if RUN["recheck"]:
             pB_s, _ = oof_predictions(X, ages, folds, GRID_E, FIXED_E, DEVICE, seed=seed, groups=groups,
                                       select="worst_group_v3", ref_A=refA_s, probe_out={})
         else:
-            refA_saved, refA = refA, refA_s
-            pB_s, _ = run_F(F_CONFIGS.get(BEST, F_CONFIGS["F1_4"]), adversary=(BEST == "F2"), seed=seed)
-            refA = refA_saved
+            assert RUN["F"], "re-checking an F model needs RUN['F'] = True (token cache)"
+            blocks = F_CONFIGS[BEST] if BEST in F_CONFIGS else F_CONFIGS[best_f1]   # F2 = the better F1 depth
+            refA_saved = refA
+            refA = refA_s
+            try:
+                pB_s, _ = run_F(blocks, adversary=(BEST == "F2"), seed=seed)
+            finally:
+                refA = refA_saved
         dA_s, dB_s = prepare(frame(df.id.values, groups, ages, pA_s)), prepare(frame(df.id.values, groups, ages, pB_s))
         r = paired_vs_A(dA_s, dB_s, plan)["gap_reduction_A_minus_M"]
         rows_rc.append({"seed": seed, "gap A": round(model_report(dA_s, plan)["tpr_gap_W_minus_B"]["est"], 3),
@@ -879,12 +1286,22 @@ Reading rule, fixed before the run: "formed before F" if at block 20 both the ga
 if RUN["followup3"]:
     clip_model, preprocess = load_clip(DEVICE)
     visual = clip_model.visual.float()
-    feats = np.lib.format.open_memmap(WORK / "layers_cls_mean.npy", "w+", np.float16,
-                                      (len(df), DEPTHS, 2, visual.transformer.width))
-    with torch.no_grad():
-        for b in range(0, len(df), 64):
-            x = torch.stack([preprocess(Image.open(q).convert("RGB")) for q in df.path[b:b + 64]]).to(DEVICE)
-            feats[b:b + 64] = layer_features(visual, x)[0].cpu().numpy().astype(np.float16)
+    lay_file = WORK / "layers_cls_mean.npy"
+    if not lay_file.exists():
+        lay_tmp = lay_file.with_name(lay_file.stem + ".tmp.npy")
+        feats = np.lib.format.open_memmap(lay_tmp, "w+", np.float16,
+                                          (len(df), DEPTHS, 2, visual.transformer.width))
+        with torch.no_grad():
+            for b in range(0, len(df), 64):
+                imgs = []
+                for q in df.path[b:b + 64]:
+                    with Image.open(q) as im:
+                        imgs.append(preprocess(im.convert("RGB")))
+                x = torch.stack(imgs).to(DEVICE)
+                feats[b:b + 64] = layer_features(visual, x)[0].cpu().numpy().astype(np.float16)
+        feats.flush(); del feats
+        lay_tmp.replace(lay_file)
+    feats = np.load(lay_file, mmap_mode="r")
     LAYERS, race_out = {}, {}
     reps = [("final_embedding", X)] + [(f"{p}_{l}", None) for l in range(DEPTHS) for p in POOLS
                                        if not (l == 0 and p == "cls")]
@@ -916,72 +1333,64 @@ display(pd.DataFrame([{"readout": n, "gap": round(LAYERS[n]["tpr_gap_W_minus_B"]
 **Not yet certain:** in the early blocks the readout is weak (CLS readout MAE 6.7 to 11.1 years up to block 16, raw patches 12.1, against 4.8 at the end) and flags few teenagers in any group (41% of White and 20% of Black teenagers at block 12), so the large early values say little. The bias appears from the first blocks, which suggests low-level cues such as skin tone or lighting, but this test cannot show that. The readout is linear; the age-matched over-estimation of the final embedding has a CI that includes 0 (0.7 years, CI −0.1 to 1.6); and the mean-patch readout does not show the late reduction (2.3 years at block 20, 3.0 at block 24). Every depth learns from the same UTKFace labels, so label error and model bias are still not separated."""))
 
     A(md("""
-## 10. Real web photos (ICCWD): overall check and demo
+## 10. Visual cases and demo: UTKFace children's faces (fixed random draw)
 
-ICCWD has no age or race labels, so it cannot measure the gap. It checks whether a model trained on face crops still finds children in ordinary web photos (child / no-child labels by the dataset authors). The final models are trained on all of UTKFace with A's most frequently chosen setting and the median chosen number of epochs. The images were downloaded to Google Drive with the authors' script (notebook 09). On Colab this section reads them from Drive; on the course GPU server it reads a temporary copy (set `ICCWD_DIR`), which is deleted after the run. The demo shows a few clearly harmless scenes I picked (some labelled child, some not), as they are and with no captions or links, under the verdicts of the baseline A and of E: what a filter trained on face crops does with whole web photos.
+To illustrate what the numbers look like on real faces, this section draws UTKFace minors by a **fixed pre-registered rule** (`numpy.random.default_rng(0)` over rows sorted by `id`, no re-draws or manual swaps; `docs/DEMO_FACES.md`):
+- **Teenagers (ages 10–17):** 3 female + 3 male Black teenagers (top row) and 3 female + 3 male White teenagers (bottom row).
+- **Control (ages 3–9):** 2 female + 2 male Black young children (top row) and 2 female + 2 male White young children (bottom row).
+
+Every verdict uses **out-of-fold** predictions from models A and E (models that never trained on that face). No file names or image IDs are shown, faces are shown as provided by UTKFace without edits, and this executed output stays outside git. *Credit: UTKFace (Zhang, Song & Qi, CVPR 2017), non-commercial research use; copyright remains with the image owners.*
 """))
     A(code('''
-RUN_ICCWD = False
-DEMO_IMAGES = []        # file numbers n of a few clearly harmless ICCWD scenes (images/<n>.jpg), picked by me
-ICCWD_DIR = None        # course GPU server: folder holding the temporary copy, e.g. "~/iccwd"; on Colab leave None
-if RUN_ICCWD:
-    if ICCWD_DIR is None:                                       # Colab: the photos stay on Google Drive
-        from google.colab import drive
-        drive.mount("/content/drive")
-        IC = Path("/content/drive/MyDrive/robust_child_filtering_model/iccwd")
-    else:                                                       # server: temporary copy, deleted after the run
-        IC = Path(ICCWD_DIR).expanduser()
-        while not (IC / "COMPLETE").exists():                   # wait until the fetch running next to this notebook ends
-            time.sleep(60)
-    assert (IC / "images").is_dir(), f"no ICCWD images under {IC}"
-    ic = pd.read_csv(hf_hub_download("amcretu/iccwd", "image_caption_children_in_the_wild_dataset.csv", repo_type="dataset",
-                                     revision="9f76b200c40a8a88c19dc17af8b842581f10f5f5"))
-    ic["n"] = range(len(ic))
-    ic["file"] = [IC / "images" / f"{i}.jpg" for i in range(len(ic))]
-    ic = ic[ic.file.map(Path.exists) & ic.label.isin(["Final_Child", "Final_NoChild"])].reset_index(drop=True)
-    clip_model, preprocess = load_clip(DEVICE)
-    Xi = []
-    with torch.no_grad():
-        for b in range(0, len(ic), 64):
-            x = torch.stack([preprocess(Image.open(f).convert("RGB")) for f in ic.file[b:b + 64]]).to(DEVICE)
-            Xi.append(clip_model.encode_image(x).float().cpu().numpy())
-    Xi = np.concatenate(Xi)
-    from collections import Counter
-    def full_model(records, fixed, use_groups=False):
-        """Refit on ALL of UTKFace with the most frequently chosen setting and the median chosen epochs."""
-        chosen = Counter(json.dumps(r["chosen"], sort_keys=True) for r in records).most_common(1)[0][0]
-        s = {**fixed, **json.loads(chosen)}
-        ep = int(np.median([r["epochs"] for r in records]))
-        st = Standardiser().fit(X)
-        fn, _, _ = fit_head(st(X), ages, s, ep, C.SEED, DEVICE, None, groups if use_groups else None,
-                            ages if use_groups else None)
-        return lambda Z: fn(st(Z))
-    ic["pred_A"] = full_model(refA, FIXED_A)(Xi)
-    have_E = "E_inv" in RECORDS
-    if have_E:
-        ic["pred_E"] = full_model(RECORDS["E_inv"], FIXED_E, use_groups=True)(Xi)
-    is_child = (ic.label == "Final_Child").to_numpy()
-    for m in ["A"] + (["E"] if have_E else []):
-        pr = ic[f"pred_{m}"].to_numpy()
-        print(f"ICCWD (n = {len(ic)}): model {m} flags {np.mean(pr[is_child] < 18):.3f} of photos with a child "
-              f"and {np.mean(pr[~is_child] < 18):.3f} of photos without one")
-    # demo: a few clearly harmless scenes picked by me, shown as they are, with the models' verdicts
-    demo = ic.index[ic.n.isin(DEMO_IMAGES)].tolist()
-    if demo:
-        cols = min(3, len(demo)); rows = int(np.ceil(len(demo) / cols))
-        fig, axes = plt.subplots(rows, cols, figsize=(5 * cols, 5.4 * rows), squeeze=False)
-        for ax in axes.ravel():
-            ax.axis("off")
-        for ax, i in zip(axes.ravel(), demo):
-            ax.imshow(Image.open(ic.file[i]).convert("RGB"))
-            truth = "child" if is_child[i] else "no child"
-            lines = [f"ICCWD label: {truth}"]
-            for m in ["A"] + (["E"] if have_E else []):
-                age = ic.loc[i, f"pred_{m}"]; flag = age < 18
-                ok = flag == is_child[i]
-                lines.append(f"{m}: age {age:.0f} -> {'child' if flag else 'adult'} ({'right' if ok else 'wrong'})")
-            ax.set_title("\\n".join(lines), fontsize=10)
-        plt.suptitle("What the filter sees: whole web photos, not face crops", fontsize=12)
+def select_demo_faces(frame_df, seed=0, n_teen_per_gender=3, n_ctrl_per_gender=2):
+    """Fixed random draw (docs/DEMO_FACES.md): sorted by id, rng(seed), no cherry-picking."""
+    s = frame_df.sort_values("id", kind="stable").reset_index(drop=True)
+    rng = np.random.default_rng(seed)
+    out = {}
+    for band, lo, hi, k in [("teens", 10, 17, n_teen_per_gender), ("control", 3, 9, n_ctrl_per_gender)]:
+        out[band] = {}
+        for grp in ("Black", "White"):
+            picked = []
+            for gen in ("female", "male"):
+                pool = np.flatnonzero((s["group"].to_numpy() == grp) & (s["gender"].to_numpy() == gen)
+                                      & (s["age"].to_numpy() >= lo) & (s["age"].to_numpy() <= hi))
+                assert len(pool) >= k, f"only {len(pool)} faces for {band}/{grp}/{gen}"
+                picked.extend(rng.choice(pool, k, replace=False).tolist())
+            out[band][grp] = picked
+    return out
+
+if RUN.get("demo", True):
+    assert "predA" in globals(), "Section 10 demo needs RUN['A'] = True (out-of-fold predictions)"
+    have_E = "predE" in globals()
+    DEMO_SEED = C.SEED
+    picks = select_demo_faces(df, seed=DEMO_SEED)
+    print(f"UTKFace demo face draw: numpy.random.default_rng({DEMO_SEED}), sorted by id; "
+          "teens 10-17 = 3F+3M per race; control 3-9 = 2F+2M per race (no re-draws, no cherry-picking).")
+    for title, band, ncols in [("Teenagers (ages 10–17): Black (top) vs. White (bottom)", "teens", 6),
+                               ("Control (ages 3–9): Black (top) vs. White (bottom)", "control", 4)]:
+        fig, axes = plt.subplots(2, ncols, figsize=(2.7 * ncols, 6.2), squeeze=False)
+        for r_idx, grp in enumerate(("Black", "White")):
+            for c_idx, i in enumerate(picks[band][grp]):
+                ax = axes[r_idx, c_idx]
+                with Image.open(df.loc[i, "path"]) as im:
+                    ax.imshow(im.convert("RGB"))
+                ax.axis("off")
+                true_age = int(round(df.loc[i, "age"]))
+                pA = float(predA[i]); okA = pA < C.CHILD_AGE_THRESHOLD
+                lines = [f"true age {true_age}",
+                         f"A: {pA:.1f} -> {'child' if okA else 'not child'}"]
+                if have_E:
+                    pE = float(predE[i]); okE = pE < C.CHILD_AGE_THRESHOLD
+                    lines.append(f"E: {pE:.1f} -> {'child' if okE else 'not child'}")
+                    all_ok = okA and okE
+                    any_ok = okA or okE
+                else:
+                    all_ok = any_ok = okA
+                col = "#1a7f37" if all_ok else ("#b35900" if any_ok else "#c62828")
+                ax.set_title("\\n".join(lines), fontsize=9, color=col)
+            axes[r_idx, 0].text(-0.08, 0.5, grp, transform=axes[r_idx, 0].transAxes,
+                                rotation=90, va="center", ha="right", fontsize=11, fontweight="bold")
+        plt.suptitle(f"{title}\\nUTKFace (Zhang, Song & Qi, CVPR 2017; non-commercial research use)", fontsize=11)
         plt.tight_layout(); plt.show()
 '''))
     A(md("""## 11. Failure cases, limits and conclusion
@@ -1011,7 +1420,6 @@ display(pd.DataFrame(log_rows))
 ## 13. Sources and AI use
 
 - Crețu et al., *Evaluating concept filtering defenses against child sexual abuse material generation by text-to-image models*, IEEE S&P 2026 (arXiv 2512.05707): motivation and the detectors' age-18 rule.
-- Kireev, Crețu et al., *A manually annotated image-caption dataset for detecting children in the wild* (ICCWD), arXiv 2506.10117, and their download script (spring-epfl/iccwd): the real-photo check.
 - Zhang, Song and Qi, *Age progression/regression by conditional adversarial autoencoder*, CVPR 2017: UTKFace.
 - Radford et al., *Learning transferable visual models from natural language supervision* (CLIP), ICML 2021; Dosovitskiy et al., *An image is worth 16x16 words* (ViT), ICLR 2021: the backbone.
 - Goodfellow et al., *Generative adversarial nets*, NeurIPS 2014; Ganin and Lempitsky, ICML 2015; Zhang, Lemoine and Mitchell, AIES 2018; Isola et al., pix2pix, CVPR 2017: adversarial training and the L1 + adversarial loss.

@@ -72,9 +72,10 @@ in git; only aggregate JSON (`results/followups/fairface_data.json`) is committe
 
 Run: repo HEAD ce8fc11 + this script (uploaded via Drive, uncommitted at run time); Drive
 embeddings sha256 = committed manifests (checked in the script); fold file sha = committed;
-interval-loss path = A's fit_head exactly (max diff 0). JSON: Drive
-`robust_child_filtering_model/results/followups/fairface_data.json` (48 KB; not yet copied to
-the repo). Numbers below are from the script's printed summary of that JSON.
+interval-loss path = A's fit_head exactly (max diff 0). JSON: `results/followups/fairface_data.json` (copied from Drive 2026-11-26; git ce8fc11, dirty =
+the uncommitted script). Gap 95% CIs: A_local [0.072, 0.136]; A+FF [0.077, 0.144], reduction
+-0.007 [-0.025, +0.010]; A_half reduction -0.010 [-0.030, +0.008]; A_quarter -0.014 [-0.041,
++0.011]; A_FF +0.003 [-0.015, +0.021].
 
 | Condition | W-B gap | reduction vs A_local (p, one-sided) | Teen TPR B / W | B-W minor age error | MAE |
 |---|---|---|---|---|---|
@@ -88,6 +89,10 @@ the repo). Numbers below are from the script's printed summary of that JSON.
 A+FF lowers MAE by 0.08 yr and lifts White teen TPR, but the gap does not narrow (point -0.007).
 Learning curve: 4x more UTKFace data (25% -> 100%) moves the gap only 0.119 -> 0.105 and
 over-estimation 2.22 -> 2.05, so data quantity is not what drives the gap. A model trained on
-FairFace alone (no UTKFace labels) shows the same gap (0.102) and the same over-ageing of
-Black minors (+2.02), so the bias is not specific to UTKFace's labels. Consistent with
-follow-up 3: the bias is in CLIP's embedding. Claude's prediction (< 2 points) was right.
+FairFace alone (no UTKFace labels in training) shows the same gap (0.102) and the same over-ageing of
+Black minors (+2.02), so the gap does not come from training on UTKFace's labels.
+**Correction (2026-11-26, after an independent review):** this does NOT show the bias is
+independent of UTKFace's labels, because every model is still scored against UTKFace's test
+labels; if those labels under-state Black teenagers' ages, all models would show this pattern.
+Telling 'CLIP over-ages Black teens' apart from 'UTKFace labels under-age them' needs a test set
+with independently verified ages (open). Claude's prediction (< 2 points) was right.

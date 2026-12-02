@@ -31,8 +31,10 @@ def prepare(df):
         raise ValueError(f"missing columns {need - set(df.columns)}")
     if df["id"].duplicated().any():
         raise ValueError("duplicate ids")
-    if df["pred_age"].isna().any():
-        raise ValueError("missing predictions")
+    if not (np.isfinite(df["pred_age"]).all() and np.isfinite(df["age"]).all()):
+        raise ValueError("missing or non-finite ages/predictions")
+    if (df["age"] < 0).any():
+        raise ValueError("negative age")
     d = df.sort_values("id", kind="stable").reset_index(drop=True).copy()
     lo, hi = C.ADULT_FPR_RANGE
     d["flagged"] = (d.pred_age < C.CHILD_AGE_THRESHOLD).astype(float)
@@ -53,7 +55,8 @@ class BootPlan:
 
     def __init__(self, d, B=None, seed=None):
         self.B = B or C.N_BOOTSTRAP
-        rng = np.random.default_rng(C.SEED if seed is None else seed)
+        self.seed = C.SEED if seed is None else seed
+        rng = np.random.default_rng(self.seed)
         self.ids = d["id"].to_numpy()
         self.idx, self.W = {}, {}
         for g in sorted(d.group.unique()):
@@ -149,7 +152,7 @@ def model_report(d, plan):
     keys = ["tpr_gap_W_minus_B", "tpr_teen_gap_W_minus_B", "fpr_diff_B_minus_W",
             "age_err_gap_B_minus_W", "worst_group_tpr_strat", "mae_overall"]
     return {"by_group": groups, **{k: _block(*E[k]) for k in keys},
-            "n_images": int(len(d)), "bootstrap": {"B": plan.B, "seed": C.SEED,
+            "n_images": int(len(d)), "bootstrap": {"B": plan.B, "seed": plan.seed,
                                                    "scheme": "within group, multinomial"}}
 
 
@@ -162,6 +165,8 @@ def paired_vs_A(dA, dM, plan):
     EA, EM = estimates(dA, plan), estimates(dM, plan)
     gA, gM = EA["tpr_gap_W_minus_B"], EM["tpr_gap_W_minus_B"]
     diff_pt, diff_reps = gA[0] - gM[0], gA[1] - gM[1]
+    if not np.isfinite(diff_reps).all():   # NaN <= 0 is False, so NaN would count as a reduction
+        raise ValueError("non-finite bootstrap replicate (empty stratum in a resample?)")
     p = (np.sum(diff_reps <= 0) + 1) / (plan.B + 1)
     mae_pt, mae_reps = EM["mae_overall"][0] - EA["mae_overall"][0], \
         EM["mae_overall"][1] - EA["mae_overall"][1]
@@ -174,6 +179,8 @@ def holm(pvals):
     """Holm step-down adjusted p-values for a dict name -> p."""
     keys = list(pvals)
     ps = np.array([pvals[k] for k in keys], float)
+    if np.isnan(ps).any():
+        raise ValueError(f"NaN p-value in {pvals}")
     m, adj, running = len(ps), np.zeros(len(ps)), 0.0
     for rank, i in enumerate(np.argsort(ps, kind="stable")):
         running = max(running, min(1.0, (m - rank) * ps[i]))
@@ -186,13 +193,16 @@ def verdict(rep_A, rep_M, paired, p_holm):
     S = C.SUCCESS
     gapA, gapM = rep_A["tpr_gap_W_minus_B"], rep_M["tpr_gap_W_minus_B"]
     c1 = bool(p_holm < C.ALPHA)
-    c2 = bool(gapM["est"] <= S["small_gap_max"] and gapM["ci"][1] < gapA["est"])
+    c2 = bool(gapM["est"] is not None and gapM["ci"][1] is not None and gapA["est"] is not None
+              and gapM["est"] <= S["small_gap_max"] and gapM["ci"][1] < gapA["est"])
     fpr = {g: (rep_M["by_group"][g]["fpr_adult"]["est"], rep_A["by_group"][g]["fpr_adult"]["est"])
            for g in rep_M["by_group"]}
-    c3_by = {g: bool(m <= S["adult_fpr_max"] and m <= a + S["adult_fpr_vs_A"])
+    c3_by = {g: bool(m is not None and a is not None
+                     and m <= S["adult_fpr_max"] and m <= a + S["adult_fpr_vs_A"])
              for g, (m, a) in fpr.items()}
     c3 = all(c3_by.values())
-    c4 = bool(paired["mae_increase_M_minus_A"]["ci"][1] <= S["mae_noninferiority_years"])
+    mae_hi = paired["mae_increase_M_minus_A"]["ci"][1]
+    c4 = bool(mae_hi is not None and mae_hi <= S["mae_noninferiority_years"])
     outcome = "closes" if (c1 and c2 and c3 and c4) else \
         "narrows" if (c1 and c3 and c4) else "neither"
     return {"c1_fairer_holm": c1, "p_holm": float(p_holm), "c2_small_gap": c2,
@@ -203,7 +213,8 @@ def verdict(rep_A, rep_M, paired, p_holm):
 def a_self_check(rep_A):
     """§4 'Model A itself': does A's own gap CI already contain 0?"""
     lo, hi = rep_A["tpr_gap_W_minus_B"]["ci"]
-    return {"gap_ci_contains_0": bool(lo <= 0 <= hi), "gap": rep_A["tpr_gap_W_minus_B"]}
+    return {"gap_ci_contains_0": bool(lo is not None and hi is not None and lo <= 0 <= hi),
+            "gap": rep_A["tpr_gap_W_minus_B"]}
 
 
 def frame(ids, groups, ages, preds):

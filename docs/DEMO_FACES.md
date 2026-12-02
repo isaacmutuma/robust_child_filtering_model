@@ -30,7 +30,9 @@ measure.
 
 - Pool: UTKFace, race Black or White; teens = true age 10-17; control = 3-9.
 - `numpy.random.default_rng(0)` over the pool sorted by image id: **3 female + 3 male per race**
-  (teens), **2 + 2 per race** (control). No re-draws, no manual swaps; seed and rule printed in
+  (teens), **2 + 2 per race** (control); one generator, drawn in this order: teens Black female,
+  Black male, White female, White male, then control in the same order (`select_demo_faces`,
+  notebook section 10; order fixed 2 Dec 2026, before the first real draw). No re-draws, no manual swaps; seed and rule printed in
   the notebook. The grid shows whatever the draw gives, including faces the models get right;
   the chart carries the rate, the faces illustrate it.
 - If the drawn faces happen to miss the pattern, they are shown anyway and the narration says
@@ -48,9 +50,9 @@ measure.
 
 ## Build steps
 
-1. Notebook section 10: replace the ICCWD demo with this scene (images from the UTKFace archive the
+1. DONE (2 Dec 2026, uncommitted): notebook section 10: replace the ICCWD demo with this scene (images from the UTKFace archive the
    notebook already downloads and sha-checks; OOF predictions of A and E from the notebook's own
    runs); synthetic test first.
-2. Remove ICCWD from `scripts/server_submission_run.sh` and section 10.
+2. DONE (2 Dec 2026): remove ICCWD from `scripts/server_submission_run.sh` and section 10.
 3. Report demo paragraph + chart + face grid; video narration from
    the measured faces.

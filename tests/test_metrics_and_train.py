@@ -116,6 +116,52 @@ def test_oof_training():
     assert all(r["inner_val_fold"] == (r["test_fold"] + 1) % 5 for r in rec)
 
 
+def test_guards_against_nan():
+    """Audit 1 Dec 2026: NaN must fail loudly, not pass as significant or feasible."""
+    from src.train import FIXED_A, _rank_key, fit_head, selection_stats_v3
+    import pandas as pd
+
+    def raises(f, exc=ValueError):
+        try:
+            f()
+        except exc:
+            return True
+        return False
+    bad = pd.DataFrame({"id": ["a", "b"], "group": ["White"] * 2, "age": [5, 30], "pred_age": [4, np.inf]})
+    assert raises(lambda: M.prepare(bad))
+    bad_neg = pd.DataFrame({"id": ["a", "b"], "group": ["White"] * 2, "age": [-1, 30], "pred_age": [4, 25]})
+    assert raises(lambda: M.prepare(bad_neg))
+    bad_age_nan = pd.DataFrame({"id": ["a", "b"], "group": ["White"] * 2, "age": [np.nan, 30], "pred_age": [4, 25]})
+    assert raises(lambda: M.prepare(bad_age_nan))
+    assert raises(lambda: M.holm({"x": 0.01, "y": float("nan")}))
+    # empty Black 10-17 stratum -> NaN bootstrap replicates -> paired_vs_A must raise, not report p ~ 0
+    df_empty = M.prepare(M.frame(["a", "b", "c", "d"], ["White", "White", "Black", "Black"],
+                                 [5, 15, 5, 30], [5, 15, 5, 30]))
+    plan_e = M.BootPlan(df_empty, B=20, seed=7)
+    rep_e = M.model_report(df_empty, plan_e)
+    assert rep_e["bootstrap"]["seed"] == 7
+    assert raises(lambda: M.paired_vs_A(df_empty, df_empty, plan_e))
+    # verdict / a_self_check tolerate None bounds without TypeError
+    assert M.a_self_check(rep_e)["gap_ci_contains_0"] is False
+    v_none = M.verdict(rep_e, rep_e, {"mae_increase_M_minus_A": {"est": 0.0, "ci": [None, None]}}, 0.01)
+    assert v_none["outcome"] == "neither"
+    good = {"mae": 4.0, "feasible": True, "n_violations": 0, "fpr_excess": 0, "tpr_excess": 0,
+            "mae_excess": 0, "worst_group_tpr": 0.5}
+    for rule in ("mae", "worst_group_v3"):
+        assert _rank_key({**good, "mae": float("nan")}, rule) > _rank_key(good, rule)
+    assert _rank_key({**good, "worst_group_tpr": float("nan")}, "worst_group_v3") > _rank_key(good, "worst_group_v3")
+    # missing stratum in selection_stats_v3 must be infeasible, not excess == 0
+    ref = {"fpr": {g: 0.01 for g in C.TESTED_GROUPS}, "tpr": {g: 0.8 for g in C.TESTED_GROUPS}, "mae": 4.0}
+    st_miss = selection_stats_v3(np.array([5.0, 25.0]), np.array([5.0, 25.0]), np.array(["White", "White"]), ref)
+    assert not st_miss["feasible"] and st_miss["n_violations"] > 0
+    # invalid method / loss / adv_target raise ValueError
+    X_tiny = np.ones((8, 4), np.float32)
+    y_tiny = np.arange(8, dtype=float)
+    assert raises(lambda: fit_head(X_tiny, y_tiny, {**FIXED_A, "hidden": 0, "lr": 1e-3, "weight_decay": 0, "method": "typo"}, 1, 0, "cpu"))
+    assert raises(lambda: fit_head(X_tiny, y_tiny, {**FIXED_A, "hidden": 0, "lr": 1e-3, "weight_decay": 0, "loss": "huber"}, 1, 0, "cpu"))
+    assert raises(lambda: fit_head(X_tiny, y_tiny, {**FIXED_A, "hidden": 4, "lr": 1e-3, "weight_decay": 0, "adv_target": "bad"}, 1, 0, "cpu"))
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

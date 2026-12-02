@@ -47,7 +47,8 @@ def get_utkface(work):
         assert sha256(tar) == S["sha256"], "UTKFace archive does not match the pinned version"
         with tarfile.open(tar) as t:
             t.extractall(work, members=[m for m in t.getmembers()
-                                        if m.isfile() and ".." not in PurePosixPath(m.name).parts])
+                                        if m.isfile() and ".." not in PurePosixPath(m.name).parts
+                                        and not PurePosixPath(m.name).is_absolute()])
         cand = [p for p in work.iterdir() if p.is_dir() and p.name.lower().startswith("utkface") and p != img_dir]
         if cand:
             cand[0].rename(img_dir)
@@ -69,19 +70,28 @@ def build_cache(rows, work, device):
     n, L, d = len(rows), 257, visual.transformer.width
     if tok_f.exists() and emb_f.exists():
         return np.memmap(tok_f, np.float16, "r", shape=(n, L, d)), np.load(emb_f), visual, winfo
-    cache = np.memmap(tok_f, np.float16, "w+", shape=(n, L, d))
-    emb = np.empty((n, 768), np.float32)
+    tok_tmp = tok_f.with_name(tok_f.name + ".tmp")
+    cache = np.memmap(tok_tmp, np.float16, "w+", shape=(n, L, d))
+    emb = np.empty((n, visual.output_dim), np.float32)
     t0, bs = time.time(), 64
     with torch.no_grad():
         for b in range(0, n, bs):
-            x = torch.stack([preprocess(Image.open(r["path"]).convert("RGB")) for r in rows[b:b + bs]]).to(device)
+            imgs = []
+            for r in rows[b:b + bs]:
+                with Image.open(r["path"]) as im:
+                    imgs.append(preprocess(im.convert("RGB")))
+            x = torch.stack(imgs).to(device)
             tok = tokens_before(visual, x, START)
             cache[b:b + bs] = tok.cpu().numpy().astype(np.float16)
             emb[b:b + bs] = finish(visual, tok, START).float().cpu().numpy()
             print(f"\rcache {min(b + bs, n)}/{n} ({time.time() - t0:.0f} s)", end="", flush=True)
     print()
     cache.flush()
-    np.save(emb_f, emb)
+    del cache
+    tok_tmp.replace(tok_f)
+    emb_tmp = emb_f.with_name(emb_f.stem + ".tmp.npy")
+    np.save(emb_tmp, emb)
+    emb_tmp.replace(emb_f)
     return np.memmap(tok_f, np.float16, "r", shape=(n, L, d)), emb, visual, winfo
 
 
@@ -141,6 +151,7 @@ def main():
     work.mkdir(parents=True, exist_ok=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     fold_list = [int(f) for f in a.folds.split(",")]
+    assert len(set(fold_list)) == len(fold_list) and set(fold_list) <= set(range(C.N_FOLDS)), fold_list
     rows = get_utkface(work)
     ids = np.array([r["id"] for r in rows])
     y = np.array([r["age"] for r in rows], float)
@@ -164,7 +175,7 @@ def main():
         if blocks is None:   # F2: better F1 depth by mean validation worst-group TPR
             f1 = {n: json.loads((REPO / f"results/models/{n}.json").read_text()) for n in ("F1_1", "F1_4")
                   if (REPO / f"results/models/{n}.json").exists()}
-            f1.update(done)
+            f1.update({n: r for n, r in done.items() if len(fold_list) == C.N_FOLDS})   # partial runs don't pick F2's depth
             assert f1, "run F1_1 and F1_4 before F2"
             best = max(f1, key=lambda n: np.mean([r["inner_val_worst_group_tpr"] for r in f1[n]["folds"]]))
             blocks = CONFIGS[best]["blocks"]
