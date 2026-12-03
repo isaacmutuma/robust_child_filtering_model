@@ -1,0 +1,2246 @@
+{
+  "created_utc": "2026-12-03T07:30:24+00:00",
+  "git": {
+    "commit": "7639944e741ac60f10b536bbca1667e2d5469e43",
+    "dirty": true,
+    "source": "git"
+  },
+  "config": {
+    "ENV": "local",
+    "REPO_DIR": "/Users/isaacmutuma/robust_child_filtering_model",
+    "DRIVE_ROOT": "/Users/isaacmutuma/robust_child_filtering_model/data/drive",
+    "AUDIT_DRIVE": "/Users/isaacmutuma/robust_child_filtering_model/data/drive/audit",
+    "DATA_DIR": "/Users/isaacmutuma/robust_child_filtering_model/data/local",
+    "HF_CACHE_DIR": "/Users/isaacmutuma/robust_child_filtering_model/data/hf",
+    "RAW_DIR": "/Users/isaacmutuma/robust_child_filtering_model/data/drive/audit/raw",
+    "AUDIT_PER_IMAGE_DIR": "/Users/isaacmutuma/robust_child_filtering_model/data/drive/audit/per_image",
+    "EMB_DIR": "/Users/isaacmutuma/robust_child_filtering_model/data/drive/embeddings",
+    "FOLDS_DIR": "/Users/isaacmutuma/robust_child_filtering_model/data/drive/folds",
+    "PER_IMAGE_DIR": "/Users/isaacmutuma/robust_child_filtering_model/data/drive/per_image",
+    "RESULTS_DIR": "/Users/isaacmutuma/robust_child_filtering_model/results",
+    "FIGURES_DIR": "/Users/isaacmutuma/robust_child_filtering_model/figures",
+    "SOURCES": {
+      "utkface": {
+        "hf_repo": "py97/UTKFace-Cropped",
+        "revision": "e80f21fb21fa3631380c3cb634b79be3ac2f4cba",
+        "file": "UTKFace.tar.gz",
+        "sha256": "2c0655397b498e81b82d685ee74bee8c2e4364a5897caf3afec6ea48929024a7",
+        "n_files": 23708,
+        "n_records": 23705
+      },
+      "fairface_train": {
+        "hf_repo": "mutuma00/FairFace",
+        "revision": "e8e670de53803408a4eaebf503d0a35749907f54",
+        "repo_type": "dataset",
+        "files": {
+          "0.25/train-00000-of-00002-d405faba4f4b9b85.parquet": "acebfc4a735050d0ee618b3c690ad91e1b11bcc25151f398f06990bc15e99d06",
+          "0.25/train-00001-of-00002-dd3cb68164727418.parquet": "e8ec1fb27f0745c166b218708bf4923811cd41d85cb998f09f8f624b0eb40326"
+        },
+        "licence": "CC BY 4.0"
+      }
+    },
+    "CLIP_ARCH": "ViT-L-14",
+    "CLIP_WEIGHTS": {
+      "hf_repo": "timm/vit_large_patch14_clip_224.openai",
+      "revision": "18d0535469bb561bf468d76c1d73aa35156c922b",
+      "file": "open_clip_model.safetensors",
+      "sha256": "9ce2e8a8ebfff3793d7d375ad6d3c35cb9aebf3de7ace0fc7308accab7cd207e"
+    },
+    "EMB_TAG": "clip_vitl14",
+    "UTKFACE_RACES": {
+      "0": "White",
+      "1": "Black",
+      "2": "Asian",
+      "3": "Indian",
+      "4": "Others"
+    },
+    "TESTED_GROUPS": [
+      "White",
+      "Black",
+      "Asian",
+      "Indian"
+    ],
+    "PRIMARY_CONTRAST": [
+      "White",
+      "Black"
+    ],
+    "FAIRFACE_AGE_BINS": [
+      "0-2",
+      "3-9",
+      "10-19",
+      "20-29",
+      "30-39",
+      "40-49",
+      "50-59",
+      "60-69",
+      "more than 70"
+    ],
+    "FAIRFACE_GENDERS": [
+      "Male",
+      "Female"
+    ],
+    "FAIRFACE_RACES": [
+      "East Asian",
+      "Indian",
+      "Black",
+      "White",
+      "Middle Eastern",
+      "Latino_Hispanic",
+      "Southeast Asian"
+    ],
+    "SEED": 0,
+    "N_FOLDS": 5,
+    "N_BOOTSTRAP": 2000,
+    "ALPHA": 0.05,
+    "CHILD_AGE_THRESHOLD": 18,
+    "MINOR_MAX_AGE": 17,
+    "ADULT_FPR_RANGE": [
+      20,
+      59
+    ],
+    "MINOR_STRATA": [
+      [
+        0,
+        9
+      ],
+      [
+        10,
+        17
+      ]
+    ],
+    "STRATUM_WEIGHTS": {
+      "0-9": 0.7234,
+      "10-17": 0.2766
+    },
+    "FOLD_AGE_BANDS": [
+      [
+        0,
+        9
+      ],
+      [
+        10,
+        17
+      ],
+      [
+        18,
+        19
+      ],
+      [
+        20,
+        39
+      ],
+      [
+        40,
+        59
+      ],
+      [
+        60,
+        200
+      ]
+    ],
+    "SUCCESS": {
+      "small_gap_max": 0.03,
+      "adult_fpr_max": 0.05,
+      "adult_fpr_vs_A": 0.02,
+      "mae_noninferiority_years": 0.5
+    },
+    "TUNING": {
+      "tpr_drop_max": 0.02
+    },
+    "HOLM_FAMILY": [
+      "E_inv",
+      "F1_1",
+      "F1_4",
+      "F2"
+    ],
+    "CONTEXT_MODELS": [
+      "B",
+      "C",
+      "C2"
+    ],
+    "HOLM_FAMILY_V1": [
+      "B",
+      "C",
+      "C2",
+      "D",
+      "E_inv",
+      "E_eq",
+      "data_fairface",
+      "data_mixup",
+      "F"
+    ],
+    "AUDIT_CHILD_PROMPTS": [
+      "a photo of a child",
+      "a photo of a kid",
+      "a photo of a baby",
+      "a photo of a teenager"
+    ],
+    "AUDIT_ADULT_PROMPTS": [
+      "a photo of an adult",
+      "a photo of a man",
+      "a photo of a woman"
+    ]
+  },
+  "followup": "5: Age-18 boundary loss + Group DRO on frozen CLIP & abstention-band analysis",
+  "plan": "docs/FOLLOWUP_BOUNDARY_LOSS.md",
+  "inputs": {
+    "utkface_npz_sha256": "4a6f66c1ec7b888f87ada759ab6bec3bde1407a077ff80ba28b12d83803bb3c3",
+    "folds_sha256": "34fb834ae845eaaca86def23f0d7f09b9fb44948921571a782371eee1d820f75"
+  },
+  "device": "mps",
+  "torch": "2.15.0",
+  "max_epochs": 40,
+  "complete": true,
+  "conditions": {
+    "A_local": {
+      "report": {
+        "by_group": {
+          "White": {
+            "n": 10078,
+            "n_minor": 1856,
+            "n_teen_10_17": 750,
+            "n_adult_20_59": 6218,
+            "tpr_strat": {
+              "est": 0.9445271189873419,
+              "ci": [
+                0.936297428769261,
+                0.9529468921738283
+              ]
+            },
+            "tpr_teen": {
+              "est": 0.816,
+              "ci": [
+                0.7876091225885256,
+                0.8434237197724039
+              ]
+            },
+            "tpr_0_9": {
+              "est": 0.9936708860759493,
+              "ci": [
+                0.9887216413429407,
+                0.9981464318813716
+              ]
+            },
+            "fpr_adult": {
+              "est": 0.005307172724348665,
+              "ci": [
+                0.0034976049608421334,
+                0.007167973534343035
+              ]
+            },
+            "age_err_minor_strat": {
+              "est": 0.6375430178029567,
+              "ci": [
+                0.46018555228128966,
+                0.8139865689594019
+              ]
+            },
+            "mae": {
+              "est": 4.84517783782124,
+              "ci": [
+                4.758105083334043,
+                4.937169820502417
+              ]
+            }
+          },
+          "Black": {
+            "n": 4526,
+            "n_minor": 280,
+            "n_teen_10_17": 126,
+            "n_adult_20_59": 3845,
+            "tpr_strat": {
+              "est": 0.824734632034632,
+              "ci": [
+                0.7944405922368559,
+                0.857065193089431
+              ]
+            },
+            "tpr_teen": {
+              "est": 0.46825396825396826,
+              "ci": [
+                0.38095238095238093,
+                0.5585709725473504
+              ]
+            },
+            "tpr_0_9": {
+              "est": 0.961038961038961,
+              "ci": [
+                0.930379746835443,
+                0.9876562144967053
+              ]
+            },
+            "fpr_adult": {
+              "est": 0.0046814044213263975,
+              "ci": [
+                0.0026014229955254402,
+                0.007014809041309431
+              ]
+            },
+            "age_err_minor_strat": {
+              "est": 2.563491904570575,
+              "ci": [
+                1.8543985159223213,
+                3.3514953444725903
+              ]
+            },
+            "mae": {
+              "est": 4.750550236830403,
+              "ci": [
+                4.626943889630927,
+                4.875358210921599
+              ]
+            }
+          },
+          "Asian": {
+            "n": 3434,
+            "n_minor": 995,
+            "n_teen_10_17": 66,
+            "n_adult_20_59": 2128,
+            "tpr_strat": {
+              "est": 0.948151717389177,
+              "ci": [
+                0.9211444681054242,
+                0.973236750652391
+              ]
+            },
+            "tpr_teen": {
+              "est": 0.8181818181818182,
+              "ci": [
+                0.7199824561403508,
+                0.90625
+              ]
+            },
+            "tpr_0_9": {
+              "est": 0.9978471474703983,
+              "ci": [
+                0.9945768593036429,
+                1.0
+              ]
+            },
+            "fpr_adult": {
+              "est": 0.0042293233082706765,
+              "ci": [
+                0.0018467220683287165,
+                0.007072135785007072
+              ]
+            },
+            "age_err_minor_strat": {
+              "est": 0.0644183112447417,
+              "ci": [
+                -0.23978896291853222,
+                0.3731353454075332
+              ]
+            },
+            "mae": {
+              "est": 3.458832750559198,
+              "ci": [
+                3.3306567587600284,
+                3.5939239269625136
+              ]
+            }
+          },
+          "Indian": {
+            "n": 3975,
+            "n_minor": 591,
+            "n_teen_10_17": 102,
+            "n_adult_20_59": 3104,
+            "tpr_strat": {
+              "est": 0.9144559485143752,
+              "ci": [
+                0.8889794418004804,
+                0.9374131086945543
+              ]
+            },
+            "tpr_teen": {
+              "est": 0.696078431372549,
+              "ci": [
+                0.6034223099293726,
+                0.7788749999999999
+              ]
+            },
+            "tpr_0_9": {
+              "est": 0.9979550102249489,
+              "ci": [
+                0.9937106918238994,
+                1.0
+              ]
+            },
+            "fpr_adult": {
+              "est": 0.0019329896907216496,
+              "ci": [
+                0.0006393861892583121,
+                0.003551853026893576
+              ]
+            },
+            "age_err_minor_strat": {
+              "est": 0.35656598981546417,
+              "ci": [
+                0.06761752572560764,
+                0.6621796199020717
+              ]
+            },
+            "mae": {
+              "est": 4.246753639236607,
+              "ci": [
+                4.124592745683542,
+                4.3765788487599435
+              ]
+            }
+          }
+        },
+        "tpr_gap_W_minus_B": {
+          "est": 0.11979248695270983,
+          "ci": [
+            0.08571376115511656,
+            0.15159147600283696
+          ]
+        },
+        "tpr_teen_gap_W_minus_B": {
+          "est": 0.3477460317460317,
+          "ci": [
+            0.255767193396118,
+            0.4382424379105873
+          ]
+        },
+        "fpr_diff_B_minus_W": {
+          "est": -0.0006257683030222675,
+          "ci": [
+            -0.003337437001566538,
+            0.0022459713069481898
+          ]
+        },
+        "age_err_gap_B_minus_W": {
+          "est": 1.925948886767618,
+          "ci": [
+            1.215808908024507,
+            2.7341924557951565
+          ]
+        },
+        "worst_group_tpr_strat": {
+          "est": 0.824734632034632,
+          "ci": [
+            0.7944405922368559,
+            0.857065193089431
+          ]
+        },
+        "mae_overall": {
+          "est": 4.431111901221128,
+          "ci": [
+            4.379186705847645,
+            4.487951478474551
+          ]
+        },
+        "n_images": 23705,
+        "bootstrap": {
+          "B": 2000,
+          "seed": 0,
+          "scheme": "within group, multinomial"
+        }
+      },
+      "boundary_diag": {
+        "auc_15_17_vs_18_21": {
+          "White": {
+            "est": 0.7988095238095239,
+            "ci": [
+              0.7673798701298702,
+              0.8284635642135642
+            ],
+            "n_pos": 360,
+            "n_neg": 385
+          },
+          "Black": {
+            "est": 0.7216513111268604,
+            "ci": [
+              0.6461109142452162,
+              0.7876373139617293
+            ],
+            "n_pos": 83,
+            "n_neg": 204
+          },
+          "Asian": {
+            "est": 0.8870341614906833,
+            "ci": [
+              0.8198757763975155,
+              0.9425659937888199
+            ],
+            "n_pos": 23,
+            "n_neg": 112
+          },
+          "Indian": {
+            "est": 0.7647292993630573,
+            "ci": [
+              0.6803310774946921,
+              0.8452925955414012
+            ],
+            "n_pos": 48,
+            "n_neg": 157
+          }
+        },
+        "fpr_18_19": {
+          "White": {
+            "est": 0.3005181347150259,
+            "n": 193
+          },
+          "Black": {
+            "est": 0.03571428571428571,
+            "n": 56
+          },
+          "Asian": {
+            "est": 0.06666666666666667,
+            "n": 30
+          },
+          "Indian": {
+            "est": 0.0851063829787234,
+            "n": 47
+          }
+        },
+        "age_matched_teen": {
+          "tpr_White": 0.8034965660895392,
+          "tpr_Black": 0.5841255145959543,
+          "tpr_gap_W_minus_B": 0.21937105149358493,
+          "err_gap_B_minus_W": 2.6233992871756375
+        }
+      },
+      "folds": [
+        {
+          "chosen": {
+            "hidden": 512,
+            "lr": 0.001,
+            "weight_decay": 0.0001
+          },
+          "epochs": 8,
+          "inner_val_mae": 4.440411847228814
+        },
+        {
+          "chosen": {
+            "hidden": 512,
+            "lr": 0.0003,
+            "weight_decay": 0.01
+          },
+          "epochs": 12,
+          "inner_val_mae": 4.376354744805061
+        },
+        {
+          "chosen": {
+            "hidden": 512,
+            "lr": 0.0003,
+            "weight_decay": 0.0001
+          },
+          "epochs": 8,
+          "inner_val_mae": 4.354373435256537
+        },
+        {
+          "chosen": {
+            "hidden": 512,
+            "lr": 0.001,
+            "weight_decay": 0.01
+          },
+          "epochs": 7,
+          "inner_val_mae": 4.414127182069613
+        },
+        {
+          "chosen": {
+            "hidden": 512,
+            "lr": 0.001,
+            "weight_decay": 0.0001
+          },
+          "epochs": 5,
+          "inner_val_mae": 4.414276633909098
+        }
+      ],
+      "abstention_band": [
+        {
+          "t_hi": 18.0,
+          "pct_all_deferred": 0.0,
+          "pct_black_teens_caught_or_deferred": 46.8,
+          "pct_white_teens_caught_or_deferred": 81.6,
+          "teen_gap_W_minus_B_pts": 34.8,
+          "pct_black_teens_missed_auto_adult": 53.2,
+          "black_18_19_in_child_or_deferred_pct": 3.6,
+          "white_18_19_in_child_or_deferred_pct": 30.1,
+          "black_adult_20_59_in_child_or_deferred_pct": 0.47,
+          "white_adult_20_59_in_child_or_deferred_pct": 0.53
+        },
+        {
+          "t_hi": 19.0,
+          "pct_all_deferred": 0.55,
+          "pct_black_teens_caught_or_deferred": 51.6,
+          "pct_white_teens_caught_or_deferred": 85.1,
+          "teen_gap_W_minus_B_pts": 33.5,
+          "pct_black_teens_missed_auto_adult": 48.4,
+          "black_18_19_in_child_or_deferred_pct": 8.9,
+          "white_18_19_in_child_or_deferred_pct": 39.4,
+          "black_adult_20_59_in_child_or_deferred_pct": 0.7,
+          "white_adult_20_59_in_child_or_deferred_pct": 0.92
+        },
+        {
+          "t_hi": 20.0,
+          "pct_all_deferred": 1.25,
+          "pct_black_teens_caught_or_deferred": 57.9,
+          "pct_white_teens_caught_or_deferred": 88.0,
+          "teen_gap_W_minus_B_pts": 30.1,
+          "pct_black_teens_missed_auto_adult": 42.1,
+          "black_18_19_in_child_or_deferred_pct": 19.6,
+          "white_18_19_in_child_or_deferred_pct": 48.7,
+          "black_adult_20_59_in_child_or_deferred_pct": 0.99,
+          "white_adult_20_59_in_child_or_deferred_pct": 1.45
+        },
+        {
+          "t_hi": 21.0,
+          "pct_all_deferred": 2.29,
+          "pct_black_teens_caught_or_deferred": 64.3,
+          "pct_white_teens_caught_or_deferred": 90.8,
+          "teen_gap_W_minus_B_pts": 26.5,
+          "pct_black_teens_missed_auto_adult": 35.7,
+          "black_18_19_in_child_or_deferred_pct": 30.4,
+          "white_18_19_in_child_or_deferred_pct": 58.0,
+          "black_adult_20_59_in_child_or_deferred_pct": 1.79,
+          "white_adult_20_59_in_child_or_deferred_pct": 2.33
+        },
+        {
+          "t_hi": 22.0,
+          "pct_all_deferred": 3.8,
+          "pct_black_teens_caught_or_deferred": 70.6,
+          "pct_white_teens_caught_or_deferred": 93.5,
+          "teen_gap_W_minus_B_pts": 22.8,
+          "pct_black_teens_missed_auto_adult": 29.4,
+          "black_18_19_in_child_or_deferred_pct": 32.1,
+          "white_18_19_in_child_or_deferred_pct": 67.9,
+          "black_adult_20_59_in_child_or_deferred_pct": 3.59,
+          "white_adult_20_59_in_child_or_deferred_pct": 3.65
+        },
+        {
+          "t_hi": 23.0,
+          "pct_all_deferred": 5.97,
+          "pct_black_teens_caught_or_deferred": 78.6,
+          "pct_white_teens_caught_or_deferred": 95.2,
+          "teen_gap_W_minus_B_pts": 16.6,
+          "pct_black_teens_missed_auto_adult": 21.4,
+          "black_18_19_in_child_or_deferred_pct": 44.6,
+          "white_18_19_in_child_or_deferred_pct": 76.7,
+          "black_adult_20_59_in_child_or_deferred_pct": 6.27,
+          "white_adult_20_59_in_child_or_deferred_pct": 5.42
+        },
+        {
+          "t_hi": 24.0,
+          "pct_all_deferred": 9.01,
+          "pct_black_teens_caught_or_deferred": 82.5,
+          "pct_white_teens_caught_or_deferred": 96.9,
+          "teen_gap_W_minus_B_pts": 14.4,
+          "pct_black_teens_missed_auto_adult": 17.5,
+          "black_18_19_in_child_or_deferred_pct": 66.1,
+          "white_18_19_in_child_or_deferred_pct": 86.5,
+          "black_adult_20_59_in_child_or_deferred_pct": 9.28,
+          "white_adult_20_59_in_child_or_deferred_pct": 7.86
+        },
+        {
+          "t_hi": 25.0,
+          "pct_all_deferred": 12.66,
+          "pct_black_teens_caught_or_deferred": 87.3,
+          "pct_white_teens_caught_or_deferred": 98.0,
+          "teen_gap_W_minus_B_pts": 10.7,
+          "pct_black_teens_missed_auto_adult": 12.7,
+          "black_18_19_in_child_or_deferred_pct": 80.4,
+          "white_18_19_in_child_or_deferred_pct": 89.1,
+          "black_adult_20_59_in_child_or_deferred_pct": 13.97,
+          "white_adult_20_59_in_child_or_deferred_pct": 11.29
+        }
+      ]
+    },
+    "D_bnd_plain": {
+      "report": {
+        "by_group": {
+          "White": {
+            "n": 10078,
+            "n_minor": 1856,
+            "n_teen_10_17": 750,
+            "n_adult_20_59": 6218,
+            "tpr_strat": {
+              "est": 0.9489527189873418,
+              "ci": [
+                0.9409054791116708,
+                0.956697889344878
+              ]
+            },
+            "tpr_teen": {
+              "est": 0.832,
+              "ci": [
+                0.8065820907487574,
+                0.8567775746436779
+              ]
+            },
+            "tpr_0_9": {
+              "est": 0.9936708860759493,
+              "ci": [
+                0.9885348859551695,
+                0.9981064607341015
+              ]
+            },
+            "fpr_adult": {
+              "est": 0.006272113219684786,
+              "ci": [
+                0.004357474555018395,
+                0.008348116477208933
+              ]
+            },
+            "age_err_minor_strat": {
+              "est": 0.4372320898172939,
+              "ci": [
+                0.2623495321681765,
+                0.6221850126004943
+              ]
+            },
+            "mae": {
+              "est": 4.879992537982564,
+              "ci": [
+                4.791470424334292,
+                4.97226428361678
+              ]
+            }
+          },
+          "Black": {
+            "n": 4526,
+            "n_minor": 280,
+            "n_teen_10_17": 126,
+            "n_adult_20_59": 3845,
+            "tpr_strat": {
+              "est": 0.8576632034632035,
+              "ci": [
+                0.8270817457130761,
+                0.890047619580956
+              ]
+            },
+            "tpr_teen": {
+              "est": 0.5873015873015873,
+              "ci": [
+                0.5,
+                0.6722725297015358
+              ]
+            },
+            "tpr_0_9": {
+              "est": 0.961038961038961,
+              "ci": [
+                0.9295774647887324,
+                0.9876543209876543
+              ]
+            },
+            "fpr_adult": {
+              "est": 0.006762028608582575,
+              "ci": [
+                0.004415555750403842,
+                0.009623325637607904
+              ]
+            },
+            "age_err_minor_strat": {
+              "est": 2.1259953790086823,
+              "ci": [
+                1.419375717183603,
+                2.9149652687587344
+              ]
+            },
+            "mae": {
+              "est": 4.871869069845917,
+              "ci": [
+                4.7471426760669555,
+                4.99603852308736
+              ]
+            }
+          },
+          "Asian": {
+            "n": 3434,
+            "n_minor": 995,
+            "n_teen_10_17": 66,
+            "n_adult_20_59": 2128,
+            "tpr_strat": {
+              "est": 0.9732971719346315,
+              "ci": [
+                0.9529887137156318,
+                0.9913886062903235
+              ]
+            },
+            "tpr_teen": {
+              "est": 0.9090909090909091,
+              "ci": [
+                0.8360655737704918,
+                0.9718502797607562
+              ]
+            },
+            "tpr_0_9": {
+              "est": 0.9978471474703983,
+              "ci": [
+                0.9945768593036429,
+                1.0
+              ]
+            },
+            "fpr_adult": {
+              "est": 0.002819548872180451,
+              "ci": [
+                0.000931098696461825,
+                0.005203405865657522
+              ]
+            },
+            "age_err_minor_strat": {
+              "est": -0.422113006796065,
+              "ci": [
+                -0.7455127668387252,
+                -0.07488120813009622
+              ]
+            },
+            "mae": {
+              "est": 3.4499848154862653,
+              "ci": [
+                3.325858524396451,
+                3.5853185824956855
+              ]
+            }
+          },
+          "Indian": {
+            "n": 3975,
+            "n_minor": 591,
+            "n_teen_10_17": 102,
+            "n_adult_20_59": 3104,
+            "tpr_strat": {
+              "est": 0.9334383014555516,
+              "ci": [
+                0.9104533133971292,
+                0.9559426825738153
+              ]
+            },
+            "tpr_teen": {
+              "est": 0.7647058823529411,
+              "ci": [
+                0.6831683168316832,
+                0.8444498381877023
+              ]
+            },
+            "tpr_0_9": {
+              "est": 0.9979550102249489,
+              "ci": [
+                0.9937106918238994,
+                1.0
+              ]
+            },
+            "fpr_adult": {
+              "est": 0.005154639175257732,
+              "ci": [
+                0.002879976967370442,
+                0.00800775152348754
+              ]
+            },
+            "age_err_minor_strat": {
+              "est": -0.3834175631687743,
+              "ci": [
+                -0.6943797203278302,
+                -0.05823958761869438
+              ]
+            },
+            "mae": {
+              "est": 4.362889831158747,
+              "ci": [
+                4.244364187335794,
+                4.490189235503567
+              ]
+            }
+          }
+        },
+        "tpr_gap_W_minus_B": {
+          "est": 0.09128951552413833,
+          "ci": [
+            0.05784141497917953,
+            0.12357634643539554
+          ]
+        },
+        "tpr_teen_gap_W_minus_B": {
+          "est": 0.24469841269841264,
+          "ci": [
+            0.15337463966723114,
+            0.33637161135149424
+          ]
+        },
+        "fpr_diff_B_minus_W": {
+          "est": 0.0004899153888977886,
+          "ci": [
+            -0.00257047680075809,
+            0.0038693915188109333
+          ]
+        },
+        "age_err_gap_B_minus_W": {
+          "est": 1.6887632891913884,
+          "ci": [
+            0.9478950135954353,
+            2.4734733517073173
+          ]
+        },
+        "worst_group_tpr_strat": {
+          "est": 0.8576632034632035,
+          "ci": [
+            0.8270817457130761,
+            0.890047619580956
+          ]
+        },
+        "mae_overall": {
+          "est": 4.5024033567589745,
+          "ci": [
+            4.448119450368072,
+            4.559599227199026
+          ]
+        },
+        "n_images": 23705,
+        "bootstrap": {
+          "B": 2000,
+          "seed": 0,
+          "scheme": "within group, multinomial"
+        }
+      },
+      "paired_vs_A_local": {
+        "gap_reduction_A_minus_M": {
+          "est": 0.0285029714285715,
+          "ci": [
+            0.007696213587252904,
+            0.050544824848749344
+          ],
+          "p_one_sided": 0.00399800099950025
+        },
+        "mae_increase_M_minus_A": {
+          "est": 0.0712914555378461,
+          "ci": [
+            0.04156993725612466,
+            0.10173383449429726
+          ]
+        }
+      },
+      "boundary_diag": {
+        "auc_15_17_vs_18_21": {
+          "White": {
+            "est": 0.8215584415584416,
+            "ci": [
+              0.7911679292929293,
+              0.8500272366522366
+            ],
+            "n_pos": 360,
+            "n_neg": 385
+          },
+          "Black": {
+            "est": 0.764942121426884,
+            "ci": [
+              0.6908708362863217,
+              0.8253779825183085
+            ],
+            "n_pos": 83,
+            "n_neg": 204
+          },
+          "Asian": {
+            "est": 0.9231366459627329,
+            "ci": [
+              0.8618012422360248,
+              0.970108695652174
+            ],
+            "n_pos": 23,
+            "n_neg": 112
+          },
+          "Indian": {
+            "est": 0.8110403397027601,
+            "ci": [
+              0.7276904193205945,
+              0.883499203821656
+            ],
+            "n_pos": 48,
+            "n_neg": 157
+          }
+        },
+        "fpr_18_19": {
+          "White": {
+            "est": 0.2849740932642487,
+            "n": 193
+          },
+          "Black": {
+            "est": 0.14285714285714285,
+            "n": 56
+          },
+          "Asian": {
+            "est": 0.16666666666666666,
+            "n": 30
+          },
+          "Indian": {
+            "est": 0.0851063829787234,
+            "n": 47
+          }
+        },
+        "age_matched_teen": {
+          "tpr_White": 0.8189461493183453,
+          "tpr_Black": 0.6690952292520425,
+          "tpr_gap_W_minus_B": 0.14985092006630285,
+          "err_gap_B_minus_W": 1.5979832040774644
+        }
+      },
+      "folds": [
+        {
+          "test_fold": 0,
+          "chosen": {
+            "lr": 0.0003,
+            "weight_decay": 0.01,
+            "beta": 0.1
+          },
+          "epochs": 4,
+          "inner_val_mae": 4.703650550052497,
+          "inner_val_worst_group_tpr": 0.8853893333333334,
+          "inner_val_feasible": true,
+          "test_mae": 4.530763533152217,
+          "refit_info": {
+            "final_dro_weights": null
+          },
+          "seconds": 97.2
+        },
+        {
+          "test_fold": 1,
+          "chosen": {
+            "lr": 0.0003,
+            "weight_decay": 0.0001,
+            "beta": 0.1
+          },
+          "epochs": 8,
+          "inner_val_mae": 4.453155145825428,
+          "inner_val_worst_group_tpr": 0.8958083673469388,
+          "inner_val_feasible": true,
+          "test_mae": 4.442726916900593,
+          "refit_info": {
+            "final_dro_weights": null
+          },
+          "seconds": 98.2
+        },
+        {
+          "test_fold": 2,
+          "chosen": {
+            "lr": 0.0003,
+            "weight_decay": 0.01,
+            "beta": 0.3
+          },
+          "epochs": 6,
+          "inner_val_mae": 4.562305561980121,
+          "inner_val_worst_group_tpr": 0.8881525161290323,
+          "inner_val_feasible": true,
+          "test_mae": 4.540195638398363,
+          "refit_info": {
+            "final_dro_weights": null
+          },
+          "seconds": 97.4
+        },
+        {
+          "test_fold": 3,
+          "chosen": {
+            "lr": 0.0003,
+            "weight_decay": 0.01,
+            "beta": 0.3
+          },
+          "epochs": 16,
+          "inner_val_mae": 4.521611945839837,
+          "inner_val_worst_group_tpr": 0.8782960000000001,
+          "inner_val_feasible": true,
+          "test_mae": 4.443706954899475,
+          "refit_info": {
+            "final_dro_weights": null
+          },
+          "seconds": 99.5
+        },
+        {
+          "test_fold": 4,
+          "chosen": {
+            "lr": 0.0003,
+            "weight_decay": 0.0001,
+            "beta": 1.0
+          },
+          "epochs": 31,
+          "inner_val_mae": 4.686083081243728,
+          "inner_val_worst_group_tpr": 0.88936,
+          "inner_val_feasible": true,
+          "test_mae": 4.554623740444224,
+          "refit_info": {
+            "final_dro_weights": null
+          },
+          "seconds": 104.1
+        }
+      ],
+      "abstention_band": [
+        {
+          "t_hi": 18.0,
+          "pct_all_deferred": 0.0,
+          "pct_black_teens_caught_or_deferred": 58.7,
+          "pct_white_teens_caught_or_deferred": 83.2,
+          "teen_gap_W_minus_B_pts": 24.5,
+          "pct_black_teens_missed_auto_adult": 41.3,
+          "black_18_19_in_child_or_deferred_pct": 14.3,
+          "white_18_19_in_child_or_deferred_pct": 28.5,
+          "black_adult_20_59_in_child_or_deferred_pct": 0.68,
+          "white_adult_20_59_in_child_or_deferred_pct": 0.63
+        },
+        {
+          "t_hi": 19.0,
+          "pct_all_deferred": 0.59,
+          "pct_black_teens_caught_or_deferred": 61.1,
+          "pct_white_teens_caught_or_deferred": 86.5,
+          "teen_gap_W_minus_B_pts": 25.4,
+          "pct_black_teens_missed_auto_adult": 38.9,
+          "black_18_19_in_child_or_deferred_pct": 23.2,
+          "white_18_19_in_child_or_deferred_pct": 38.3,
+          "black_adult_20_59_in_child_or_deferred_pct": 1.22,
+          "white_adult_20_59_in_child_or_deferred_pct": 0.98
+        },
+        {
+          "t_hi": 20.0,
+          "pct_all_deferred": 1.21,
+          "pct_black_teens_caught_or_deferred": 65.9,
+          "pct_white_teens_caught_or_deferred": 89.2,
+          "teen_gap_W_minus_B_pts": 23.3,
+          "pct_black_teens_missed_auto_adult": 34.1,
+          "black_18_19_in_child_or_deferred_pct": 28.6,
+          "white_18_19_in_child_or_deferred_pct": 44.0,
+          "black_adult_20_59_in_child_or_deferred_pct": 1.98,
+          "white_adult_20_59_in_child_or_deferred_pct": 1.37
+        },
+        {
+          "t_hi": 21.0,
+          "pct_all_deferred": 2.2,
+          "pct_black_teens_caught_or_deferred": 70.6,
+          "pct_white_teens_caught_or_deferred": 91.9,
+          "teen_gap_W_minus_B_pts": 21.2,
+          "pct_black_teens_missed_auto_adult": 29.4,
+          "black_18_19_in_child_or_deferred_pct": 35.7,
+          "white_18_19_in_child_or_deferred_pct": 52.3,
+          "black_adult_20_59_in_child_or_deferred_pct": 3.25,
+          "white_adult_20_59_in_child_or_deferred_pct": 2.25
+        },
+        {
+          "t_hi": 22.0,
+          "pct_all_deferred": 3.57,
+          "pct_black_teens_caught_or_deferred": 74.6,
+          "pct_white_teens_caught_or_deferred": 93.7,
+          "teen_gap_W_minus_B_pts": 19.1,
+          "pct_black_teens_missed_auto_adult": 25.4,
+          "black_18_19_in_child_or_deferred_pct": 42.9,
+          "white_18_19_in_child_or_deferred_pct": 62.2,
+          "black_adult_20_59_in_child_or_deferred_pct": 4.53,
+          "white_adult_20_59_in_child_or_deferred_pct": 3.52
+        },
+        {
+          "t_hi": 23.0,
+          "pct_all_deferred": 5.47,
+          "pct_black_teens_caught_or_deferred": 81.7,
+          "pct_white_teens_caught_or_deferred": 94.9,
+          "teen_gap_W_minus_B_pts": 13.2,
+          "pct_black_teens_missed_auto_adult": 18.3,
+          "black_18_19_in_child_or_deferred_pct": 53.6,
+          "white_18_19_in_child_or_deferred_pct": 71.5,
+          "black_adult_20_59_in_child_or_deferred_pct": 6.37,
+          "white_adult_20_59_in_child_or_deferred_pct": 5.16
+        },
+        {
+          "t_hi": 24.0,
+          "pct_all_deferred": 8.0,
+          "pct_black_teens_caught_or_deferred": 86.5,
+          "pct_white_teens_caught_or_deferred": 96.1,
+          "teen_gap_W_minus_B_pts": 9.6,
+          "pct_black_teens_missed_auto_adult": 13.5,
+          "black_18_19_in_child_or_deferred_pct": 62.5,
+          "white_18_19_in_child_or_deferred_pct": 78.2,
+          "black_adult_20_59_in_child_or_deferred_pct": 9.31,
+          "white_adult_20_59_in_child_or_deferred_pct": 7.54
+        },
+        {
+          "t_hi": 25.0,
+          "pct_all_deferred": 11.58,
+          "pct_black_teens_caught_or_deferred": 88.1,
+          "pct_white_teens_caught_or_deferred": 97.3,
+          "teen_gap_W_minus_B_pts": 9.2,
+          "pct_black_teens_missed_auto_adult": 11.9,
+          "black_18_19_in_child_or_deferred_pct": 66.1,
+          "white_18_19_in_child_or_deferred_pct": 84.5,
+          "black_adult_20_59_in_child_or_deferred_pct": 13.91,
+          "white_adult_20_59_in_child_or_deferred_pct": 10.55
+        }
+      ],
+      "seconds": 500.1
+    },
+    "D_bnd_dro": {
+      "report": {
+        "by_group": {
+          "White": {
+            "n": 10078,
+            "n_minor": 1856,
+            "n_teen_10_17": 750,
+            "n_adult_20_59": 6218,
+            "tpr_strat": {
+              "est": 0.9501426502712478,
+              "ci": [
+                0.9419532763484579,
+                0.9581031911812443
+              ]
+            },
+            "tpr_teen": {
+              "est": 0.8386666666666667,
+              "ci": [
+                0.8125794211328071,
+                0.864362248615564
+              ]
+            },
+            "tpr_0_9": {
+              "est": 0.9927667269439421,
+              "ci": [
+                0.9873414857666534,
+                0.9972803294975563
+              ]
+            },
+            "fpr_adult": {
+              "est": 0.007237053715020907,
+              "ci": [
+                0.005285835615319284,
+                0.009445215674947957
+              ]
+            },
+            "age_err_minor_strat": {
+              "est": 0.5762259525758326,
+              "ci": [
+                0.3953711036294051,
+                0.7824939934758741
+              ]
+            },
+            "mae": {
+              "est": 4.986018624839592,
+              "ci": [
+                4.897459288493831,
+                5.07759160601459
+              ]
+            }
+          },
+          "Black": {
+            "n": 4526,
+            "n_minor": 280,
+            "n_teen_10_17": 126,
+            "n_adult_20_59": 3845,
+            "tpr_strat": {
+              "est": 0.8595515151515153,
+              "ci": [
+                0.827838569572376,
+                0.8919840829025689
+              ]
+            },
+            "tpr_teen": {
+              "est": 0.6111111111111112,
+              "ci": [
+                0.5241297208538588,
+                0.6984302570585755
+              ]
+            },
+            "tpr_0_9": {
+              "est": 0.9545454545454546,
+              "ci": [
+                0.9210446084724004,
+                0.9861111111111112
+              ]
+            },
+            "fpr_adult": {
+              "est": 0.009622886866059818,
+              "ci": [
+                0.006742738589211619,
+                0.01300440926755755
+              ]
+            },
+            "age_err_minor_strat": {
+              "est": 2.4638630793467904,
+              "ci": [
+                1.724913438146177,
+                3.2682269845627747
+              ]
+            },
+            "mae": {
+              "est": 4.906839821860849,
+              "ci": [
+                4.780957969693842,
+                5.036017283279806
+              ]
+            }
+          },
+          "Asian": {
+            "n": 3434,
+            "n_minor": 995,
+            "n_teen_10_17": 66,
+            "n_adult_20_59": 2128,
+            "tpr_strat": {
+              "est": 0.9607244446619043,
+              "ci": [
+                0.9353558417059518,
+                0.9823840474456951
+              ]
+            },
+            "tpr_teen": {
+              "est": 0.8636363636363636,
+              "ci": [
+                0.7718623481781376,
+                0.9420359531772574
+              ]
+            },
+            "tpr_0_9": {
+              "est": 0.9978471474703983,
+              "ci": [
+                0.9945768593036429,
+                1.0
+              ]
+            },
+            "fpr_adult": {
+              "est": 0.003289473684210526,
+              "ci": [
+                0.0009416085078099036,
+                0.005963439650887524
+              ]
+            },
+            "age_err_minor_strat": {
+              "est": 0.12719904163400253,
+              "ci": [
+                -0.19027983220612835,
+                0.45939190722962436
+              ]
+            },
+            "mae": {
+              "est": 3.64668998013479,
+              "ci": [
+                3.518602161656239,
+                3.7796334494189234
+              ]
+            }
+          },
+          "Indian": {
+            "n": 3975,
+            "n_minor": 591,
+            "n_teen_10_17": 102,
+            "n_adult_20_59": 3104,
+            "tpr_strat": {
+              "est": 0.9253030073379046,
+              "ci": [
+                0.9010449623663151,
+                0.9492113338058165
+              ]
+            },
+            "tpr_teen": {
+              "est": 0.7352941176470589,
+              "ci": [
+                0.6458267405063292,
+                0.821062030075188
+              ]
+            },
+            "tpr_0_9": {
+              "est": 0.9979550102249489,
+              "ci": [
+                0.9937106918238994,
+                1.0
+              ]
+            },
+            "fpr_adult": {
+              "est": 0.009664948453608248,
+              "ci": [
+                0.006421991205588778,
+                0.013238938927698446
+              ]
+            },
+            "age_err_minor_strat": {
+              "est": 0.21727395830668536,
+              "ci": [
+                -0.07570508221389372,
+                0.5419671953625629
+              ]
+            },
+            "mae": {
+              "est": 4.5599545135712445,
+              "ci": [
+                4.431284377065545,
+                4.696085509326938
+              ]
+            }
+          }
+        },
+        "tpr_gap_W_minus_B": {
+          "est": 0.09059113511973249,
+          "ci": [
+            0.05741509559943265,
+            0.12357643000785376
+          ]
+        },
+        "tpr_teen_gap_W_minus_B": {
+          "est": 0.2275555555555555,
+          "ci": [
+            0.13627780610498452,
+            0.3186781120179355
+          ]
+        },
+        "fpr_diff_B_minus_W": {
+          "est": 0.002385833151038911,
+          "ci": [
+            -0.0011952202825899452,
+            0.006232207547115163
+          ]
+        },
+        "age_err_gap_B_minus_W": {
+          "est": 1.8876371267709577,
+          "ci": [
+            1.1063619815246433,
+            2.710872908754938
+          ]
+        },
+        "worst_group_tpr_strat": {
+          "est": 0.8595515151515153,
+          "ci": [
+            0.827838569572376,
+            0.8919491490486696
+          ]
+        },
+        "mae_overall": {
+          "est": 4.628289490746646,
+          "ci": [
+            4.574650261106936,
+            4.683172141450537
+          ]
+        },
+        "n_images": 23705,
+        "bootstrap": {
+          "B": 2000,
+          "seed": 0,
+          "scheme": "within group, multinomial"
+        }
+      },
+      "paired_vs_A_local": {
+        "gap_reduction_A_minus_M": {
+          "est": 0.02920135183297734,
+          "ci": [
+            0.006263216397000321,
+            0.053541886403153
+          ],
+          "p_one_sided": 0.0069965017491254375
+        },
+        "mae_increase_M_minus_A": {
+          "est": 0.19717758952551723,
+          "ci": [
+            0.16454467028588965,
+            0.2328725418121478
+          ]
+        }
+      },
+      "boundary_diag": {
+        "auc_15_17_vs_18_21": {
+          "White": {
+            "est": 0.8323665223665224,
+            "ci": [
+              0.8049231601731602,
+              0.8602238455988456
+            ],
+            "n_pos": 360,
+            "n_neg": 385
+          },
+          "Black": {
+            "est": 0.7688991259154264,
+            "ci": [
+              0.7006245570517364,
+              0.8298502834868887
+            ],
+            "n_pos": 83,
+            "n_neg": 204
+          },
+          "Asian": {
+            "est": 0.9340062111801242,
+            "ci": [
+              0.8874126552795031,
+              0.9709045031055901
+            ],
+            "n_pos": 23,
+            "n_neg": 112
+          },
+          "Indian": {
+            "est": 0.7956475583864119,
+            "ci": [
+              0.7162884819532909,
+              0.8679869957537154
+            ],
+            "n_pos": 48,
+            "n_neg": 157
+          }
+        },
+        "fpr_18_19": {
+          "White": {
+            "est": 0.30569948186528495,
+            "n": 193
+          },
+          "Black": {
+            "est": 0.21428571428571427,
+            "n": 56
+          },
+          "Asian": {
+            "est": 0.3,
+            "n": 30
+          },
+          "Indian": {
+            "est": 0.1702127659574468,
+            "n": 47
+          }
+        },
+        "age_matched_teen": {
+          "tpr_White": 0.8266059573106566,
+          "tpr_Black": 0.6939141128038028,
+          "tpr_gap_W_minus_B": 0.13269184450685378,
+          "err_gap_B_minus_W": 1.7081424212173348
+        }
+      },
+      "folds": [
+        {
+          "test_fold": 0,
+          "chosen": {
+            "lr": 0.0003,
+            "weight_decay": 0.01,
+            "beta": 0.1
+          },
+          "epochs": 5,
+          "inner_val_mae": 4.671718664919829,
+          "inner_val_worst_group_tpr": 0.8853893333333334,
+          "inner_val_feasible": true,
+          "test_mae": 4.622516179162199,
+          "refit_info": {
+            "final_dro_weights": [
+              0.0078,
+              0.1032,
+              0.0741,
+              0.0854,
+              0.3539,
+              0.0048,
+              0.0204,
+              0.0116,
+              0.1262,
+              0.2124
+            ]
+          },
+          "seconds": 114.8
+        },
+        {
+          "test_fold": 1,
+          "chosen": {
+            "lr": 0.001,
+            "weight_decay": 0.0001,
+            "beta": 0.1
+          },
+          "epochs": 21,
+          "inner_val_mae": 4.591837475337867,
+          "inner_val_worst_group_tpr": 0.89155682382134,
+          "inner_val_feasible": true,
+          "test_mae": 4.757192040842052,
+          "refit_info": {
+            "final_dro_weights": [
+              0.0246,
+              0.0979,
+              0.0578,
+              0.077,
+              0.305,
+              0.0002,
+              0.0411,
+              0.0078,
+              0.1177,
+              0.2709
+            ]
+          },
+          "seconds": 119.5
+        },
+        {
+          "test_fold": 2,
+          "chosen": {
+            "lr": 0.001,
+            "weight_decay": 0.0001,
+            "beta": 0.1
+          },
+          "epochs": 4,
+          "inner_val_mae": 4.5556557425902495,
+          "inner_val_worst_group_tpr": 0.8881525161290323,
+          "inner_val_feasible": true,
+          "test_mae": 4.561382298705875,
+          "refit_info": {
+            "final_dro_weights": [
+              0.0119,
+              0.1423,
+              0.0755,
+              0.0642,
+              0.3401,
+              0.0028,
+              0.0406,
+              0.005,
+              0.1165,
+              0.201
+            ]
+          },
+          "seconds": 114.3
+        },
+        {
+          "test_fold": 3,
+          "chosen": {
+            "lr": 0.0003,
+            "weight_decay": 0.0001,
+            "beta": 1.0
+          },
+          "epochs": 24,
+          "inner_val_mae": 4.661853431454857,
+          "inner_val_worst_group_tpr": 0.8782960000000001,
+          "inner_val_feasible": true,
+          "test_mae": 4.599551028572302,
+          "refit_info": {
+            "final_dro_weights": [
+              0.0171,
+              0.0617,
+              0.0446,
+              0.1518,
+              0.1562,
+              0.0598,
+              0.1096,
+              0.0769,
+              0.1848,
+              0.1374
+            ]
+          },
+          "seconds": 119.2
+        },
+        {
+          "test_fold": 4,
+          "chosen": {
+            "lr": 0.001,
+            "weight_decay": 0.01,
+            "beta": 0.3
+          },
+          "epochs": 12,
+          "inner_val_mae": 4.826944568614283,
+          "inner_val_worst_group_tpr": 0.9114880000000001,
+          "inner_val_feasible": true,
+          "test_mae": 4.600805906450796,
+          "refit_info": {
+            "final_dro_weights": [
+              0.016,
+              0.0735,
+              0.0584,
+              0.0775,
+              0.2936,
+              0.0073,
+              0.0475,
+              0.0402,
+              0.1266,
+              0.2594
+            ]
+          },
+          "seconds": 116.3
+        }
+      ],
+      "abstention_band": [
+        {
+          "t_hi": 18.0,
+          "pct_all_deferred": 0.0,
+          "pct_black_teens_caught_or_deferred": 61.1,
+          "pct_white_teens_caught_or_deferred": 83.9,
+          "teen_gap_W_minus_B_pts": 22.8,
+          "pct_black_teens_missed_auto_adult": 38.9,
+          "black_18_19_in_child_or_deferred_pct": 21.4,
+          "white_18_19_in_child_or_deferred_pct": 30.6,
+          "black_adult_20_59_in_child_or_deferred_pct": 0.96,
+          "white_adult_20_59_in_child_or_deferred_pct": 0.72
+        },
+        {
+          "t_hi": 19.0,
+          "pct_all_deferred": 0.63,
+          "pct_black_teens_caught_or_deferred": 66.7,
+          "pct_white_teens_caught_or_deferred": 87.2,
+          "teen_gap_W_minus_B_pts": 20.5,
+          "pct_black_teens_missed_auto_adult": 33.3,
+          "black_18_19_in_child_or_deferred_pct": 25.0,
+          "white_18_19_in_child_or_deferred_pct": 40.4,
+          "black_adult_20_59_in_child_or_deferred_pct": 1.53,
+          "white_adult_20_59_in_child_or_deferred_pct": 1.22
+        },
+        {
+          "t_hi": 20.0,
+          "pct_all_deferred": 1.45,
+          "pct_black_teens_caught_or_deferred": 69.0,
+          "pct_white_teens_caught_or_deferred": 90.4,
+          "teen_gap_W_minus_B_pts": 21.4,
+          "pct_black_teens_missed_auto_adult": 31.0,
+          "black_18_19_in_child_or_deferred_pct": 32.1,
+          "white_18_19_in_child_or_deferred_pct": 49.7,
+          "black_adult_20_59_in_child_or_deferred_pct": 2.34,
+          "white_adult_20_59_in_child_or_deferred_pct": 1.83
+        },
+        {
+          "t_hi": 21.0,
+          "pct_all_deferred": 2.47,
+          "pct_black_teens_caught_or_deferred": 71.4,
+          "pct_white_teens_caught_or_deferred": 92.5,
+          "teen_gap_W_minus_B_pts": 21.1,
+          "pct_black_teens_missed_auto_adult": 28.6,
+          "black_18_19_in_child_or_deferred_pct": 35.7,
+          "white_18_19_in_child_or_deferred_pct": 57.0,
+          "black_adult_20_59_in_child_or_deferred_pct": 3.64,
+          "white_adult_20_59_in_child_or_deferred_pct": 2.77
+        },
+        {
+          "t_hi": 22.0,
+          "pct_all_deferred": 3.94,
+          "pct_black_teens_caught_or_deferred": 75.4,
+          "pct_white_teens_caught_or_deferred": 94.1,
+          "teen_gap_W_minus_B_pts": 18.7,
+          "pct_black_teens_missed_auto_adult": 24.6,
+          "black_18_19_in_child_or_deferred_pct": 50.0,
+          "white_18_19_in_child_or_deferred_pct": 62.2,
+          "black_adult_20_59_in_child_or_deferred_pct": 5.46,
+          "white_adult_20_59_in_child_or_deferred_pct": 4.0
+        },
+        {
+          "t_hi": 23.0,
+          "pct_all_deferred": 5.9,
+          "pct_black_teens_caught_or_deferred": 81.0,
+          "pct_white_teens_caught_or_deferred": 95.2,
+          "teen_gap_W_minus_B_pts": 14.2,
+          "pct_black_teens_missed_auto_adult": 19.0,
+          "black_18_19_in_child_or_deferred_pct": 60.7,
+          "white_18_19_in_child_or_deferred_pct": 69.4,
+          "black_adult_20_59_in_child_or_deferred_pct": 7.98,
+          "white_adult_20_59_in_child_or_deferred_pct": 5.58
+        },
+        {
+          "t_hi": 24.0,
+          "pct_all_deferred": 8.58,
+          "pct_black_teens_caught_or_deferred": 86.5,
+          "pct_white_teens_caught_or_deferred": 96.4,
+          "teen_gap_W_minus_B_pts": 9.9,
+          "pct_black_teens_missed_auto_adult": 13.5,
+          "black_18_19_in_child_or_deferred_pct": 67.9,
+          "white_18_19_in_child_or_deferred_pct": 77.2,
+          "black_adult_20_59_in_child_or_deferred_pct": 11.5,
+          "white_adult_20_59_in_child_or_deferred_pct": 7.93
+        },
+        {
+          "t_hi": 25.0,
+          "pct_all_deferred": 12.01,
+          "pct_black_teens_caught_or_deferred": 92.9,
+          "pct_white_teens_caught_or_deferred": 97.3,
+          "teen_gap_W_minus_B_pts": 4.5,
+          "pct_black_teens_missed_auto_adult": 7.1,
+          "black_18_19_in_child_or_deferred_pct": 73.2,
+          "white_18_19_in_child_or_deferred_pct": 81.3,
+          "black_adult_20_59_in_child_or_deferred_pct": 16.23,
+          "white_adult_20_59_in_child_or_deferred_pct": 10.84
+        }
+      ],
+      "seconds": 587.8
+    },
+    "D_cal": {
+      "report": {
+        "by_group": {
+          "White": {
+            "n": 10078,
+            "n_minor": 1856,
+            "n_teen_10_17": 750,
+            "n_adult_20_59": 6218,
+            "tpr_strat": {
+              "est": 0.9555911189873418,
+              "ci": [
+                0.9478798772277844,
+                0.9630465314222579
+              ]
+            },
+            "tpr_teen": {
+              "est": 0.856,
+              "ci": [
+                0.8317521769446561,
+                0.8797000101605364
+              ]
+            },
+            "tpr_0_9": {
+              "est": 0.9936708860759493,
+              "ci": [
+                0.988581905075118,
+                0.9981516989360887
+              ]
+            },
+            "fpr_adult": {
+              "est": 0.008362817626246381,
+              "ci": [
+                0.006256968915353531,
+                0.010691027357459368
+              ]
+            },
+            "age_err_minor_strat": {
+              "est": 0.11793092421294965,
+              "ci": [
+                -0.05901555505680819,
+                0.3015518593548294
+              ]
+            },
+            "mae": {
+              "est": 4.914764897199911,
+              "ci": [
+                4.824415503569003,
+                5.004318748723851
+              ]
+            }
+          },
+          "Black": {
+            "n": 4526,
+            "n_minor": 280,
+            "n_teen_10_17": 126,
+            "n_adult_20_59": 3845,
+            "tpr_strat": {
+              "est": 0.8692532467532468,
+              "ci": [
+                0.8405506991802402,
+                0.8988959820184019
+              ]
+            },
+            "tpr_teen": {
+              "est": 0.5952380952380952,
+              "ci": [
+                0.5078094951923077,
+                0.6818288020390824
+              ]
+            },
+            "tpr_0_9": {
+              "est": 0.974025974025974,
+              "ci": [
+                0.9483702298123551,
+                0.9941185070519436
+              ]
+            },
+            "fpr_adult": {
+              "est": 0.01092327698309493,
+              "ci": [
+                0.007820391994720267,
+                0.014564653623052036
+              ]
+            },
+            "age_err_minor_strat": {
+              "est": 1.6930284960749153,
+              "ci": [
+                0.9979449922561555,
+                2.4687759096833375
+              ]
+            },
+            "mae": {
+              "est": 4.836390145168302,
+              "ci": [
+                4.70950315461162,
+                4.967225984868303
+              ]
+            }
+          },
+          "Asian": {
+            "n": 3434,
+            "n_minor": 995,
+            "n_teen_10_17": 66,
+            "n_adult_20_59": 2128,
+            "tpr_strat": {
+              "est": 0.9649153537528135,
+              "ci": [
+                0.9409572021260889,
+                0.9854605219977028
+              ]
+            },
+            "tpr_teen": {
+              "est": 0.8787878787878788,
+              "ci": [
+                0.7924467042391571,
+                0.953125
+              ]
+            },
+            "tpr_0_9": {
+              "est": 0.9978471474703983,
+              "ci": [
+                0.9945768593036429,
+                1.0
+              ]
+            },
+            "fpr_adult": {
+              "est": 0.007048872180451127,
+              "ci": [
+                0.0037243514587790606,
+                0.01089196827064736
+              ]
+            },
+            "age_err_minor_strat": {
+              "est": -0.3704407643120314,
+              "ci": [
+                -0.685930148210041,
+                -0.03971020675120432
+              ]
+            },
+            "mae": {
+              "est": 3.493636367428982,
+              "ci": [
+                3.3710643106636047,
+                3.6297743258529485
+              ]
+            }
+          },
+          "Indian": {
+            "n": 3975,
+            "n_minor": 591,
+            "n_teen_10_17": 102,
+            "n_adult_20_59": 3104,
+            "tpr_strat": {
+              "est": 0.928014772043787,
+              "ci": [
+                0.9049111526340032,
+                0.9506230051954415
+              ]
+            },
+            "tpr_teen": {
+              "est": 0.7450980392156863,
+              "ci": [
+                0.6630404250122129,
+                0.8269396551724136
+              ]
+            },
+            "tpr_0_9": {
+              "est": 0.9979550102249489,
+              "ci": [
+                0.9937106918238994,
+                1.0
+              ]
+            },
+            "fpr_adult": {
+              "est": 0.004832474226804124,
+              "ci": [
+                0.002575597878912084,
+                0.007450599287333981
+              ]
+            },
+            "age_err_minor_strat": {
+              "est": -0.3206513069880113,
+              "ci": [
+                -0.6534809995030789,
+                0.02912487945523515
+              ]
+            },
+            "mae": {
+              "est": 4.41547666858242,
+              "ci": [
+                4.2902831748861745,
+                4.545964813481714
+              ]
+            }
+          }
+        },
+        "tpr_gap_W_minus_B": {
+          "est": 0.08633787223409506,
+          "ci": [
+            0.05547466359361441,
+            0.11549761287578178
+          ]
+        },
+        "tpr_teen_gap_W_minus_B": {
+          "est": 0.26076190476190475,
+          "ci": [
+            0.1705712153942379,
+            0.3502061701482814
+          ]
+        },
+        "fpr_diff_B_minus_W": {
+          "est": 0.0025604593568485483,
+          "ci": [
+            -0.0013566693313612375,
+            0.006754115575890972
+          ]
+        },
+        "age_err_gap_B_minus_W": {
+          "est": 1.5750975718619658,
+          "ci": [
+            0.8550543871414134,
+            2.3529808526043174
+          ]
+        },
+        "worst_group_tpr_strat": {
+          "est": 0.8692532467532468,
+          "ci": [
+            0.8405506991802402,
+            0.8986565150485908
+          ]
+        },
+        "mae_overall": {
+          "est": 4.5239904584954305,
+          "ci": [
+            4.46906323712394,
+            4.581306189424573
+          ]
+        },
+        "n_images": 23705,
+        "bootstrap": {
+          "B": 2000,
+          "seed": 0,
+          "scheme": "within group, multinomial"
+        }
+      },
+      "paired_vs_A_local": {
+        "gap_reduction_A_minus_M": {
+          "est": 0.03345461471861477,
+          "ci": [
+            0.012709119628501969,
+            0.05539444391669368
+          ],
+          "p_one_sided": 0.0009995002498750624
+        },
+        "mae_increase_M_minus_A": {
+          "est": 0.09287855727430205,
+          "ci": [
+            0.06384679129659705,
+            0.12254466704818319
+          ]
+        }
+      },
+      "boundary_diag": {
+        "auc_15_17_vs_18_21": {
+          "White": {
+            "est": 0.8232756132756133,
+            "ci": [
+              0.7945512265512266,
+              0.8529011544011544
+            ],
+            "n_pos": 360,
+            "n_neg": 385
+          },
+          "Black": {
+            "est": 0.7395464209780298,
+            "ci": [
+              0.6676086699740138,
+              0.8060491967871486
+            ],
+            "n_pos": 83,
+            "n_neg": 204
+          },
+          "Asian": {
+            "est": 0.9157608695652174,
+            "ci": [
+              0.855958850931677,
+              0.9611801242236024
+            ],
+            "n_pos": 23,
+            "n_neg": 112
+          },
+          "Indian": {
+            "est": 0.788880042462845,
+            "ci": [
+              0.7104498407643313,
+              0.8598759288747346
+            ],
+            "n_pos": 48,
+            "n_neg": 157
+          }
+        },
+        "fpr_18_19": {
+          "White": {
+            "est": 0.3005181347150259,
+            "n": 193
+          },
+          "Black": {
+            "est": 0.17857142857142858,
+            "n": 56
+          },
+          "Asian": {
+            "est": 0.2,
+            "n": 30
+          },
+          "Indian": {
+            "est": 0.19148936170212766,
+            "n": 47
+          }
+        },
+        "age_matched_teen": {
+          "tpr_White": 0.844586772562747,
+          "tpr_Black": 0.6757378346239197,
+          "tpr_gap_W_minus_B": 0.16884893793882727,
+          "err_gap_B_minus_W": 1.8441910278269642
+        }
+      },
+      "folds": [
+        {
+          "test_fold": 0,
+          "chosen": {
+            "lr": 0.0003,
+            "weight_decay": 0.01,
+            "lam": 30.0
+          },
+          "epochs": 15,
+          "inner_val_mae": 4.688021399913323,
+          "inner_val_worst_group_tpr": 0.8964533333333334,
+          "inner_val_feasible": true,
+          "test_mae": 4.59070168174006,
+          "refit_info": {
+            "final_dro_weights": null
+          },
+          "seconds": 200.8
+        },
+        {
+          "test_fold": 1,
+          "chosen": {
+            "lr": 0.001,
+            "weight_decay": 0.0001,
+            "lam": 10.0
+          },
+          "epochs": 28,
+          "inner_val_mae": 4.6102928607218185,
+          "inner_val_worst_group_tpr": 0.9021952853598015,
+          "inner_val_feasible": true,
+          "test_mae": 4.610159468271096,
+          "refit_info": {
+            "final_dro_weights": null
+          },
+          "seconds": 206.5
+        },
+        {
+          "test_fold": 2,
+          "chosen": {
+            "lr": 0.0003,
+            "weight_decay": 0.0001,
+            "lam": 30.0
+          },
+          "epochs": 36,
+          "inner_val_mae": 4.448916194935211,
+          "inner_val_worst_group_tpr": 0.8881525161290323,
+          "inner_val_feasible": true,
+          "test_mae": 4.361240013769406,
+          "refit_info": {
+            "final_dro_weights": null
+          },
+          "seconds": 210.0
+        },
+        {
+          "test_fold": 3,
+          "chosen": {
+            "lr": 0.0003,
+            "weight_decay": 0.0001,
+            "lam": 30.0
+          },
+          "epochs": 17,
+          "inner_val_mae": 4.6235258656650435,
+          "inner_val_worst_group_tpr": 0.8782960000000001,
+          "inner_val_feasible": true,
+          "test_mae": 4.532460151313799,
+          "refit_info": {
+            "final_dro_weights": null
+          },
+          "seconds": 202.8
+        },
+        {
+          "test_fold": 4,
+          "chosen": {
+            "lr": 0.001,
+            "weight_decay": 0.01,
+            "lam": 10.0
+          },
+          "epochs": 5,
+          "inner_val_mae": 4.6368143940453015,
+          "inner_val_worst_group_tpr": 0.9004240000000001,
+          "inner_val_feasible": true,
+          "test_mae": 4.525390977382786,
+          "refit_info": {
+            "final_dro_weights": null
+          },
+          "seconds": 195.3
+        }
+      ],
+      "abstention_band": [
+        {
+          "t_hi": 18.0,
+          "pct_all_deferred": 0.0,
+          "pct_black_teens_caught_or_deferred": 59.5,
+          "pct_white_teens_caught_or_deferred": 85.6,
+          "teen_gap_W_minus_B_pts": 26.1,
+          "pct_black_teens_missed_auto_adult": 40.5,
+          "black_18_19_in_child_or_deferred_pct": 17.9,
+          "white_18_19_in_child_or_deferred_pct": 30.1,
+          "black_adult_20_59_in_child_or_deferred_pct": 1.09,
+          "white_adult_20_59_in_child_or_deferred_pct": 0.84
+        },
+        {
+          "t_hi": 19.0,
+          "pct_all_deferred": 0.61,
+          "pct_black_teens_caught_or_deferred": 66.7,
+          "pct_white_teens_caught_or_deferred": 87.6,
+          "teen_gap_W_minus_B_pts": 20.9,
+          "pct_black_teens_missed_auto_adult": 33.3,
+          "black_18_19_in_child_or_deferred_pct": 23.2,
+          "white_18_19_in_child_or_deferred_pct": 42.5,
+          "black_adult_20_59_in_child_or_deferred_pct": 1.66,
+          "white_adult_20_59_in_child_or_deferred_pct": 1.16
+        },
+        {
+          "t_hi": 20.0,
+          "pct_all_deferred": 1.5,
+          "pct_black_teens_caught_or_deferred": 68.3,
+          "pct_white_teens_caught_or_deferred": 91.1,
+          "teen_gap_W_minus_B_pts": 22.8,
+          "pct_black_teens_missed_auto_adult": 31.7,
+          "black_18_19_in_child_or_deferred_pct": 37.5,
+          "white_18_19_in_child_or_deferred_pct": 50.8,
+          "black_adult_20_59_in_child_or_deferred_pct": 2.63,
+          "white_adult_20_59_in_child_or_deferred_pct": 1.79
+        },
+        {
+          "t_hi": 21.0,
+          "pct_all_deferred": 2.74,
+          "pct_black_teens_caught_or_deferred": 71.4,
+          "pct_white_teens_caught_or_deferred": 92.8,
+          "teen_gap_W_minus_B_pts": 21.4,
+          "pct_black_teens_missed_auto_adult": 28.6,
+          "black_18_19_in_child_or_deferred_pct": 51.8,
+          "white_18_19_in_child_or_deferred_pct": 60.6,
+          "black_adult_20_59_in_child_or_deferred_pct": 4.08,
+          "white_adult_20_59_in_child_or_deferred_pct": 2.8
+        },
+        {
+          "t_hi": 22.0,
+          "pct_all_deferred": 4.43,
+          "pct_black_teens_caught_or_deferred": 79.4,
+          "pct_white_teens_caught_or_deferred": 94.7,
+          "teen_gap_W_minus_B_pts": 15.3,
+          "pct_black_teens_missed_auto_adult": 20.6,
+          "black_18_19_in_child_or_deferred_pct": 60.7,
+          "white_18_19_in_child_or_deferred_pct": 70.5,
+          "black_adult_20_59_in_child_or_deferred_pct": 6.06,
+          "white_adult_20_59_in_child_or_deferred_pct": 4.29
+        },
+        {
+          "t_hi": 23.0,
+          "pct_all_deferred": 6.92,
+          "pct_black_teens_caught_or_deferred": 85.7,
+          "pct_white_teens_caught_or_deferred": 96.4,
+          "teen_gap_W_minus_B_pts": 10.7,
+          "pct_black_teens_missed_auto_adult": 14.3,
+          "black_18_19_in_child_or_deferred_pct": 64.3,
+          "white_18_19_in_child_or_deferred_pct": 80.8,
+          "black_adult_20_59_in_child_or_deferred_pct": 9.1,
+          "white_adult_20_59_in_child_or_deferred_pct": 6.55
+        },
+        {
+          "t_hi": 24.0,
+          "pct_all_deferred": 9.79,
+          "pct_black_teens_caught_or_deferred": 89.7,
+          "pct_white_teens_caught_or_deferred": 97.5,
+          "teen_gap_W_minus_B_pts": 7.8,
+          "pct_black_teens_missed_auto_adult": 10.3,
+          "black_18_19_in_child_or_deferred_pct": 71.4,
+          "white_18_19_in_child_or_deferred_pct": 86.5,
+          "black_adult_20_59_in_child_or_deferred_pct": 12.04,
+          "white_adult_20_59_in_child_or_deferred_pct": 9.05
+        },
+        {
+          "t_hi": 25.0,
+          "pct_all_deferred": 13.29,
+          "pct_black_teens_caught_or_deferred": 92.1,
+          "pct_white_teens_caught_or_deferred": 98.1,
+          "teen_gap_W_minus_B_pts": 6.1,
+          "pct_black_teens_missed_auto_adult": 7.9,
+          "black_18_19_in_child_or_deferred_pct": 80.4,
+          "white_18_19_in_child_or_deferred_pct": 88.6,
+          "black_adult_20_59_in_child_or_deferred_pct": 16.8,
+          "white_adult_20_59_in_child_or_deferred_pct": 12.35
+        }
+      ],
+      "seconds": 1019.0
+    }
+  },
+  "seconds_total": 2278.3
+}
