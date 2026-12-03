@@ -75,6 +75,28 @@ All conditions share the exact same CUDA device, UTKFace `tokens_b13.f16` cache,
 - **Matches frozen CLIP / data-limited:** `M_bnd_*` beats `A_rebuilt` (because of the boundary loss) but does **not** beat `D_bnd_*_frozen` — and train-vs-val curves show `train` Black teen TPR climbing while `val` plateaus → proves the ~100 Black teens per fold in UTKFace is the bottleneck for visual representation editing (even in blocks `13–19` with the right loss), pointing to targeted boundary data + system-level abstention as the next lever.
 - **Ablation check (`M_plain_L1`):** If `M_plain_L1` stays near `A_rebuilt` while `M_bnd_*` improves, that confirms moving to blocks `13–19` alone is not enough without the age-18 boundary loss.
 
+## Results (2026-12-04, RTX A5000 CUDA, commit `4a5f70e`, `dirty: false`, `10.45 h`, `results/followups/midblock_lora.json`)
+
+All six conditions ran cleanly on the same RTX A5000 GPU (`23,705` UTKFace images, 5 folds, seed 0, `exit 0`, zero errors, zero race labels at test time, single `< 18` threshold):
+
+| Condition | W−B Gap (95% CI) | vs. `A_rebuilt` (95% CI, *p*) | vs. Frozen `D_bnd_*` (95% CI, *p*) | Teen TPR B / W (`10–17`) | Age-Matched Teen Gap | Black AUC (`15–17 vs 18–21`) | White AUC | Max Adult FPR (`20–59`) | Black `18–19` FPR | MAE (`Δ` vs A) |
+|---|---:|---|---|---:|---:|---:|---:|---:|---:|---:|
+| **`A_rebuilt`** *(frozen)* | `10.5 pts` `[7.1, 13.6]` | — | — | `0.484 / 0.796` | `19.2 pts` | `0.693` `[0.621, 0.762]` | `0.805` | `0.48%` | `3.6%` | `4.39` |
+| **`D_bnd_plain_frozen`** | `8.8 pts` `[5.6, 11.8]` | `+1.7 [-0.5, +3.9]`, `p=0.060` | — | `0.587 / 0.839` | `15.1 pts` | `0.731` `[0.655, 0.798]` | `0.823` | `0.88%` | `21.4%` | `4.59` (`+0.20`) |
+| **`D_bnd_dro_frozen`** | `9.6 pts` `[6.4, 12.8]` | `+0.8 [-1.1, +2.8]`, `p=0.183` | — | `0.587 / 0.852` | `16.6 pts` | `0.744` `[0.672, 0.801]` | `0.829` | `1.01%` | `23.2%` | `4.66` (`+0.27`) |
+| **`M_plain_L1`** *(ablation)* | `11.8 pts` `[8.3, 15.0]` | `-1.3 [-3.0, +0.3]`, `p=0.946` | `-3.0 [-5.3, -0.7]`, `p=0.993` | `0.460 / 0.801` | `20.2 pts` | `0.719` `[0.643, 0.787]` | `0.812` | `0.43%` | `3.6%` | **`4.26` (`-0.13`)** |
+| **`M_bnd_plain`** *(`13–19`)* | `10.1 pts` `[6.7, 13.3]` | `+0.4 [-1.6, +2.4]`, `p=0.361` | `-1.3 [-3.2, +0.7]`, `p=0.897` | `0.571 / 0.851` | `17.6 pts` | **`0.758`** `[0.682, 0.818]` | `0.837` | `0.78%` | `17.9%` | **`4.36` (`-0.03`)** |
+| **`M_bnd_dro`** *(`13–19`)* | **`8.5 pts`** `[5.4, 11.5]` | **`+1.9 [+0.1, +3.8]`, `p=0.022`** | `+1.1 [-0.8, +3.0]`, `p=0.136` | **`0.619`** `/ 0.857` | **`13.7 pts`** | **`0.754`** `[0.678, 0.817]` | **`0.838`** | `0.81%` | `21.4%` | **`4.40` (`+0.01`)** |
+
+### Key Diagnostics & Pre-Set Reading Verdict
+
+- **Reading verdict (per pre-set rules): Matches / slightly edges frozen CLIP, data-limited by ~100 Black teens per fold.**
+  1. **Ablation confirmed (`M_plain_L1`):** Moving LoRA into blocks `13–19` with plain L1 improved overall age MAE (`4.39 → 4.26 yr`, `Δ = -0.13 yr`, CI strictly `< 0`) — confirming blocks `13–19` truly build visual age — yet the W−B gap stayed wide at **`11.8 pts`** (`p = 0.946`). Location without the boundary loss does not narrow the gap.
+  2. **Strongest overall model (`M_bnd_dro`):** Pairing middle-block LoRA (`13–19`) with Group-DRO boundary BCE produced the lowest gap on CUDA (**`8.5 pts`**, `+1.9 pts [+0.1, +3.8]`, `p = 0.022` vs. `A_rebuilt`), the highest Black teen TPR of any feasible model (**`61.9%`**, `+13.5 pts` over `A`), the lowest age-matched teen gap (**`13.7 pts`** vs. `19.2` for `A`), **`+6.1 pts` higher Black boundary AUC** (`0.693 → 0.754`; `M_bnd_plain` reached **`0.758`**, `+6.5 pts`), and **zero MAE penalty** (`4.40` vs. `4.39` for `A`, **`-0.26 yr` sharper than frozen `D_bnd_dro_frozen`** `4.66`) at `0.81%` max adult FPR.
+  3. **Why it did not decisively break past the frozen-CLIP ceiling on gap (`+1.1 [-0.8, +3.0]`, `p = 0.136` vs. `D_bnd_dro_frozen`):** Our train-vs-val curves caught immediate **small-sample memorization** on the ~100 training Black teens: `train` Black teen TPR shot to **`0.894` (`M_bnd_plain`) and `0.931` (`M_bnd_dro`) on epoch 1** and **`0.953–1.000`** at chosen epochs (`M_bnd_dro` early-stopped at epoch 1 on 3 of 5 folds: `[1, 4, 1, 1, 3]`), while `val` Black teen TPR plateaued around `0.62`.
+  4. **Mechanism signal (CLS attention shift, fold 0):** `M_bnd_plain` (4 epochs on fold 0) produced the **only** statistically significant Black > White last-block CLS attention shift in the entire project (`Black 0.0616` vs. `White 0.0484`, **`B − W = +0.0133 [+0.0071, +0.0194]`**; `M_plain_L1` `+0.0042 [-0.0012, +0.0098]`, `M_bnd_dro` epoch-1 `+0.0031 [-0.0013, +0.0084]`).
+  5. **Race-free abstention band (`[18, 21]`, `2.38%` deferred):** `M_bnd_dro` catches/defers **`74.6%`** of Black teens (`92.9%` White, gap `18.3 pts`, Black `20–59` adult FPR `3.77%`) vs. `62.7%` for `A_rebuilt` at the same `2.4%` deferral budget.
+
 ## Ethics and data
 
 Raw UTKFace images stay exclusively in temporary server scratch (`--work`, deleted after the run); no per-image predictions or face images are ever committed. Aggregate results are saved to `results/followups/midblock_lora.json`.
