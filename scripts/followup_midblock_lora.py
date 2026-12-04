@@ -347,8 +347,8 @@ def _val_curves(vp, y_va, g_va, ref):
     }
 
 
-def _ckpt_path(work, name, k):
-    return work / f"ckpt__{name}__fold{k}.npz"
+def _ckpt_path(work, name, k, tag=""):
+    return work / f"ckpt__{name}{tag}__fold{k}.npz"
 
 
 def _save_fold_ckpt(path, rows_te, pred_te, rec, sig):
@@ -369,15 +369,24 @@ def _load_fold_ckpt(path, expected_sig):
 
 
 def run_midblock_config(name, cfg, blocks, start, cache, X, y, groups, folds, recA, visual,
-                        device, fold_list, work, resume=False, on_fold_done=None, log=print):
-    """Run requested folds for one middle-block LoRA config with per-fold atomic checkpointing."""
+                        device, fold_list, work, resume=False, on_fold_done=None, log=print,
+                        betas=None, tag=""):
+    """Run requested folds for one middle-block LoRA config with per-fold atomic checkpointing.
+
+    betas: optional list of boundary-loss weights tuned on the inner fold together with the epoch
+    (same worst_group_v3 rule as the frozen D grid). None, or plain mode, keeps cfg["beta"] fixed,
+    which reproduces the original Follow-up 6 run exactly (trial 0 uses the original seed).
+    """
     pred = np.full(len(y), np.nan)
     records = []
     attn_fold0 = None
+    beta_list = [cfg["beta"]] if (not betas or cfg["mode"] == "plain") else [float(b) for b in betas]
     sig = {"name": name, "start": int(start), "blocks": list(blocks), "cfg": cfg}
+    if len(beta_list) > 1:
+        sig["betas"] = beta_list
 
     for k in fold_list:
-        cp = _ckpt_path(work, name, k)
+        cp = _ckpt_path(work, name, k, tag)
         if resume:
             loaded = _load_fold_ckpt(cp, sig)
             if loaded is not None:
@@ -395,28 +404,39 @@ def run_midblock_config(name, cfg, blocks, start, cache, X, y, groups, folds, re
         (tr_in, va, tr_all), (st_in, ref_fn, ref), (st_all, refit_fn) = a_heads(X, y, groups, folds, recA[k], k, device)
         rows_in, rows_va, rows_all, rows_te = (np.flatnonzero(m) for m in (tr_in, va, tr_all, folds == k))
         log(f"{name} fold {k}: tuning on {len(rows_in)} rows, validation {len(rows_va)} "
-            f"(blocks={blocks}, r={cfg['rank']}, mode={cfg['mode']}, beta={cfg['beta']})")
+            f"(blocks={blocks}, r={cfg['rank']}, mode={cfg['mode']}, betas={beta_list}, "
+            f"k_per_slice={cfg.get('k_per_slice')}, dro_eta={cfg.get('dro_eta')})")
 
-        _, vp, info_t = fit_midblock_f(
-            cache, rows_in, y[rows_in], groups[rows_in], ref_fn, st_in.mu, st_in.sd,
-            visual, start, blocks, cfg, cfg["max_epochs"], C.SEED + 1000 * k, device,
-            rows_val=rows_va, log=log,
-        )
-        stats, vcurves = _val_curves(vp, y[rows_va], groups[rows_va], ref)
-        best = min(range(len(stats)), key=lambda e: T._rank_key(stats[e], "worst_group_v3"))
-        log(f"{name} fold {k}: chose {best + 1} epochs (val_wg={stats[best]['worst_group_tpr']:.3f}, "
+        trials = []
+        for i, b in enumerate(beta_list):
+            cfg_b = {**cfg, "beta": float(b)}
+            _, vp, info_t = fit_midblock_f(
+                cache, rows_in, y[rows_in], groups[rows_in], ref_fn, st_in.mu, st_in.sd,
+                visual, start, blocks, cfg_b, cfg["max_epochs"], C.SEED + 1000 * k + i, device,
+                rows_val=rows_va, log=log,
+            )
+            stats_b, vcurves_b = _val_curves(vp, y[rows_va], groups[rows_va], ref)
+            best_b = min(range(len(stats_b)), key=lambda e: T._rank_key(stats_b[e], "worst_group_v3"))
+            trials.append({"beta": float(b), "best": best_b, "stats": stats_b, "vcurves": vcurves_b,
+                           "info_t": info_t, "_key": T._rank_key(stats_b[best_b], "worst_group_v3")})
+        win = min(trials, key=lambda t: t["_key"])
+        stats, vcurves, info_t, best = win["stats"], win["vcurves"], win["info_t"], win["best"]
+        cfg_win = {**cfg, "beta": win["beta"]}
+        log(f"{name} fold {k}: chose beta={win['beta']} x {best + 1} epochs "
+            f"(val_wg={stats[best]['worst_group_tpr']:.3f}, "
             f"feas={stats[best]['feasible']}, val_Bteen={vcurves['val_black_teen_tpr_by_epoch'][best]}, "
             f"val_BAUC={vcurves['val_black_auc_by_epoch'][best]}); refit on {len(rows_all)} rows")
 
         fn, _, info_r = fit_midblock_f(
             cache, rows_all, y[rows_all], groups[rows_all], refit_fn, st_all.mu, st_all.sd,
-            visual, start, blocks, cfg, best + 1, C.SEED + 1000 * k, device, log=log,
+            visual, start, blocks, cfg_win, best + 1, C.SEED + 1000 * k, device, log=log,
         )
         pred_te = fn(rows_te)
         pred[rows_te] = pred_te
 
         rec = {
             "test_fold": int(k),
+            "beta": float(win["beta"]),
             "epochs": int(best + 1),
             "lora_blocks": list(blocks),
             "inner_val_worst_group_tpr": float(stats[best]["worst_group_tpr"]),
@@ -432,6 +452,15 @@ def run_midblock_config(name, cfg, blocks, start, cache, X, y, groups, folds, re
             "final_dro_weights_refit": info_r["final_dro_weights"],
             "seconds": round(time.time() - t0, 1),
         }
+        if len(trials) > 1:
+            rec["tuning_by_beta"] = [
+                {"beta": t["beta"], "best_epoch": t["best"] + 1,
+                 "val_worst_group_tpr": float(t["stats"][t["best"]]["worst_group_tpr"]),
+                 "val_feasible": bool(t["stats"][t["best"]]["feasible"]),
+                 "train_black_teen_tpr_by_epoch": t["info_t"]["train_black_teen_tpr_by_epoch"],
+                 **t["vcurves"]}
+                for t in trials
+            ]
         if k == 0:
             attn_fold0 = cls_attention_shift_summary(
                 visual, fn.model.visual, cache, rows_te, y[rows_te], groups[rows_te], start, device,
@@ -459,6 +488,17 @@ def main():
     ap.add_argument("--lr", type=float, default=FIXED_M["lr"])
     ap.add_argument("--weight-decay", type=float, default=FIXED_M["weight_decay"])
     ap.add_argument("--beta", type=float, default=0.3)
+    ap.add_argument("--betas", default=None,
+                    help="Comma list of boundary-loss weights tuned on the inner fold with the epoch "
+                         "(e.g. 0.1,0.3); omit to keep --beta fixed (original Follow-up 6)")
+    ap.add_argument("--k-per-slice", type=int, default=FIXED_M["k_per_slice"],
+                    help="Aux boundary images per race x side per step (8 = original; 2 matches frozen D's "
+                         "reuse rate at batch 64)")
+    ap.add_argument("--dro-eta", type=float, default=FIXED_M["dro_eta"],
+                    help="Group-DRO step size (0.1 = original; 0.025 keeps per-epoch movement like D with k=2)")
+    ap.add_argument("--tag", default="",
+                    help="Suffix for the output JSON and checkpoints so a rerun never overwrites the original")
+    ap.add_argument("--plan", default="docs/FOLLOWUP_MIDBLOCK_LORA.md")
     ap.add_argument("--max-epochs", type=int, default=FIXED_M["max_epochs"])
     ap.add_argument("--skip-frozen-refs", action="store_true",
                     help="Skip rebuilding frozen D_bnd_plain/D_bnd_dro ceiling references")
@@ -474,8 +514,10 @@ def main():
     fold_list = [int(f) for f in a.folds.split(",")]
     assert len(set(fold_list)) == len(fold_list) and set(fold_list) <= set(range(C.N_FOLDS)), fold_list
     full_cv = len(fold_list) == C.N_FOLDS
-    out_path = (REPO / "results" / "followups" / "midblock_lora.json" if full_cv
-                else REPO / "results" / "timing" / f"midblock_lora_folds{a.folds.replace(',', '')}.json")
+    tag = f"_{a.tag}" if a.tag else ""
+    betas = [float(b) for b in a.betas.split(",")] if a.betas else None
+    out_path = (REPO / "results" / "followups" / f"midblock_lora{tag}.json" if full_cv
+                else REPO / "results" / "timing" / f"midblock_lora{tag}_folds{a.folds.replace(',', '')}.json")
 
     rows = get_utkface(work)
     ids = np.array([r["id"] for r in rows])
@@ -537,12 +579,15 @@ def main():
             }
 
     base_cfg = {**FIXED_M, "rank": a.rank, "alpha": a.alpha, "lr": a.lr,
-                "weight_decay": a.weight_decay, "max_epochs": a.max_epochs}
+                "weight_decay": a.weight_decay, "max_epochs": a.max_epochs,
+                "k_per_slice": a.k_per_slice, "dro_eta": a.dro_eta}
 
     def _save(complete=False):
         payload = {
             "followup": "6: Middle-block LoRA (blocks 13-19) + Age-18 boundary loss",
-            "plan": "docs/FOLLOWUP_MIDBLOCK_LORA.md",
+            "plan": a.plan,
+            "tag": a.tag,
+            "betas_tuned": betas,
             "start_block": a.start,
             "lora_blocks": blocks,
             "base_cfg": base_cfg,
@@ -576,6 +621,7 @@ def main():
         pred, recs, attn0 = run_midblock_config(
             name, cfg, blocks, a.start, cache, X, y, groups, folds, recA, visual,
             device, fold_list, work, resume=a.resume, on_fold_done=_on_fold,
+            betas=betas, tag=tag,
         )
         entry = {
             "cfg": cfg, "lora_blocks": blocks, "folds": recs,

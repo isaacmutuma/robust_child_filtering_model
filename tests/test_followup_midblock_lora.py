@@ -171,6 +171,84 @@ def test_checkpoint_roundtrip_and_guards():
             pass
 
 
+def _cv_setup(seed=5):
+    """Tiny 5-fold setup (random ViT-B/32) for run_midblock_config; A's record per fold from GRID_A."""
+    visual, emb, cache, ages, groups, st, A_fn = setup_midblock(n=60, start=6, seed=seed)
+    folds = np.arange(len(ages)) % 5
+    recA = [{"chosen": {"hidden": 512, "lr": 1e-3, "weight_decay": 1e-4}, "epochs": 2} for _ in range(5)]
+    return visual, emb, cache, ages, groups, folds, recA
+
+
+def _old_module():
+    """The committed (pre-rerun-options) script from git HEAD, imported as a separate module."""
+    import importlib.util
+    import subprocess
+    src = subprocess.run(["git", "show", "HEAD:scripts/followup_midblock_lora.py"], cwd=ROOT,
+                         capture_output=True, text=True, check=True).stdout
+    td = Path(tempfile.mkdtemp())
+    (td / "followup_midblock_lora_head.py").write_text(src)
+    spec = importlib.util.spec_from_file_location("followup_midblock_lora_head", td / "followup_midblock_lora_head.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_default_options_reproduce_committed_run():
+    """No --betas, k_per_slice 8, dro_eta 0.1: predictions identical to the committed Follow-up 6 code."""
+    visual, emb, cache, ages, groups, folds, recA = _cv_setup()
+    old = _old_module()
+    cfg = {**FM.FIXED_M, "batch_size": 16, "max_epochs": 2, "mode": "bnd_dro", "beta": 0.3}
+    with tempfile.TemporaryDirectory() as td:
+        p_new, r_new, _ = FM.run_midblock_config("M_bnd_dro", cfg, [6, 7], 6, cache, emb, ages, groups, folds,
+                                                 recA, visual, "cpu", [0], Path(td), log=lambda *_: None)
+    with tempfile.TemporaryDirectory() as td:
+        p_old, r_old, _ = old.run_midblock_config("M_bnd_dro", cfg, [6, 7], 6, cache, emb, ages, groups, folds,
+                                                  recA, visual, "cpu", [0], Path(td), log=lambda *_: None)
+    te = folds == 0
+    assert np.array_equal(p_new[te], p_old[te]), float(np.abs(p_new[te] - p_old[te]).max())
+    assert r_new[0]["epochs"] == r_old[0]["epochs"] and r_new[0]["beta"] == 0.3
+    assert "tuning_by_beta" not in r_new[0]
+
+
+def test_beta_tuning_picks_best_trial_and_tags_checkpoints():
+    visual, emb, cache, ages, groups, folds, recA = _cv_setup()
+    cfg = {**FM.FIXED_M, "batch_size": 16, "max_epochs": 2, "mode": "bnd_plain", "beta": 0.3, "k_per_slice": 2}
+    with tempfile.TemporaryDirectory() as td:
+        pred, recs, _ = FM.run_midblock_config("M_bnd_plain", cfg, [6, 7], 6, cache, emb, ages, groups, folds,
+                                               recA, visual, "cpu", [0], Path(td), log=lambda *_: None,
+                                               betas=[0.1, 0.5], tag="_rerun")
+        assert (Path(td) / "ckpt__M_bnd_plain_rerun__fold0.npz").exists()
+        assert not (Path(td) / "ckpt__M_bnd_plain__fold0.npz").exists()
+    rec = recs[0]
+    tb = rec["tuning_by_beta"]
+    assert [t["beta"] for t in tb] == [0.1, 0.5] and rec["beta"] in (0.1, 0.5)
+    chosen = next(t for t in tb if t["beta"] == rec["beta"])
+    assert chosen["best_epoch"] == rec["epochs"]
+    assert np.isfinite(pred[folds == 0]).all()
+    # Plain mode ignores betas (beta stays 0)
+    cfg0 = {**cfg, "mode": "plain", "beta": 0.0}
+    with tempfile.TemporaryDirectory() as td:
+        _, recs0, _ = FM.run_midblock_config("M_plain_L1", cfg0, [6, 7], 6, cache, emb, ages, groups, folds,
+                                             recA, visual, "cpu", [0], Path(td), log=lambda *_: None,
+                                             betas=[0.1, 0.5])
+    assert recs0[0]["beta"] == 0.0 and "tuning_by_beta" not in recs0[0]
+
+
+def test_k_per_slice_changes_aux_draws():
+    visual, emb, cache, ages, groups, st, A_fn = setup_midblock(n=40, start=6, seed=6)
+    rows = np.arange(len(ages))
+    out = {}
+    for k in (2, 8):
+        cfg = {**FM.FIXED_M, "batch_size": 16, "lr": 1e-3, "mode": "bnd_dro", "beta": 0.5,
+               "k_per_slice": k, "dro_eta": 0.025}
+        fn, _, info = FM.fit_midblock_f(cache, rows, ages, groups, A_fn, st.mu, st.sd, visual, 6, [6, 7],
+                                        cfg, 1, 0, "cpu", log=lambda *_: None)
+        w = info["final_dro_weights"]
+        assert w is not None and abs(sum(w) - 1.0) < 1e-3
+        out[k] = fn(rows)
+    assert np.abs(out[2] - out[8]).max() > 1e-6
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
