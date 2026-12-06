@@ -26,3 +26,5 @@ aggy.md
 *.jpg
 *.jpeg
 /iccwd/
+# Final submission deliverables (executed notebook contains UTKFace demo faces — never commit)
+/submission/

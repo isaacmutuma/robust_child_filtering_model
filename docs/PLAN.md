@@ -66,3 +66,5 @@ Most likely overall: no method fully closes the gap. Balanced sampling, group DR
 - Group labels are the datasets' own; never a model's prediction of race.
 
 *Amendment 2026-11-26 (Isaac, CLAUDE.md Decision Log):* the demo shows UTKFace children's faces with their exact ages and A/E out-of-fold verdicts (fixed random draw, seed 0) in the notebook outputs, report and video, never in git; this replaces the 'no faces' rule above and the ICCWD scenes (19-24 Nov). Plan: `docs/DEMO_FACES.md`.
+
+*Amendment 2026-12-05 (Isaac, CLAUDE.md Decision Log 2026-12-03 & 2026-12-04):* exploratory Follow-ups 5, 6, and 7 (age-18 boundary loss + 3-seed robustness on frozen CLIP, middle-block LoRA `13–19` + boundary loss, and the matched-reuse Stage 1 fold-0 check) were approved and executed outside the locked four-model Holm family (`E_inv`, `F1_1`, `F1_4`, `F2`) with unadjusted paired CIs (`docs/FOLLOWUP_BOUNDARY_LOSS.md`, `docs/FOLLOWUP5_ROBUSTNESS.md`, `docs/FOLLOWUP_MIDBLOCK_LORA.md`, `docs/FOLLOWUP_MIDBLOCK_RERUN.md`). The locked class scope and Holm family remain unchanged.

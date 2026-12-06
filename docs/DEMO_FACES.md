@@ -50,9 +50,6 @@ measure.
 
 ## Build steps
 
-1. DONE (2 Dec 2026, uncommitted): notebook section 10: replace the ICCWD demo with this scene (images from the UTKFace archive the
-   notebook already downloads and sha-checks; OOF predictions of A and E from the notebook's own
-   runs); synthetic test first.
-2. DONE (2 Dec 2026): remove ICCWD from `scripts/server_submission_run.sh` and section 10.
-3. Report demo paragraph + chart + face grid; video narration from
-   the measured faces.
+1. DONE (2 Dec 2026, committed in `d7202a4`, executed in `202555404_IsaacMutuma.ipynb`): notebook section 10 replaces ICCWD with this scene (images from the UTKFace archive the notebook already downloads and sha-checks; OOF predictions of A and E from the notebook's own runs); synthetic test passes (`tests/test_submission_notebook.py`).
+2. DONE (2 Dec 2026, committed in `d7202a4`): ICCWD removed from `scripts/server_submission_run.sh` and section 10.
+3. DONE (4–5 Dec 2026): Final Report demo paragraph references Section 10; PPT and video demo narration planned next from the measured faces.
